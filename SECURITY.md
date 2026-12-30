@@ -3,8 +3,13 @@
 ## What to expect
 
 Windows' programs run with the rights of the Android app that hosts them, and nothing more: Android's sandbox is the boundary.
-The app asks for the camera and for the location (Android ties the names of Wi-Fi networks to it) only when they are used. It has
-no access to your photos and files; the folders of Windows are offered to Android's Files app, not the other way round.
+A Windows camera request can prompt for Android camera permission. On PLK110, Device+ can request a single location fix
+while the app is in the foreground. WinDroid uses the fix to estimate true north. It does not store, display, log or send coordinates
+to the Windows guest. The guest sees a generic Wi-Fi name. Android handles Wi-Fi selection.
+
+Motion and environmental sensor sharing is enabled by default on the PLK110 profile. Programs running inside Windows
+can retain samples they receive. Switch off Windows sensor access under Phone and connections to revoke it.
+Android's Files app can access the Windows folders through WinDroid's document provider.
 
 Inside, the boundaries of Windows are only partly there:
 
@@ -20,11 +25,14 @@ So do not sign in to accounts, type passwords, open pages or install packages th
 
 ## Reporting
 
-Please report privately, with *Report a vulnerability* on the repository's Security page, not in a public issue. Of interest are
-above all:
+Keep sensitive details private. If GitHub offers *Report a vulnerability* on this repository's Security page,
+use it. Otherwise ask the maintainer for a private contact channel before sharing any technical details.
+Never attach private system drives, signing keys, location data or unredacted device logs.
 
-- ways for a Windows program to get more than the app has;
-- ways for another Android app to reach the programs or files in WinDroid without the user;
-- ways to make the unpacker (`crates/w10m-pack`) write outside of its folder.
+Reports of the following issues are particularly helpful.
 
-That WinDroid does not enforce a boundary listed above is known. Only the latest version gets fixes.
+- A Windows program obtains rights beyond those of its Android host.
+- Another Android app accesses WinDroid programs or files without user consent.
+- The unpacker (`crates/w10m-pack`) writes outside its destination directory.
+
+The limitations above also apply to this independent edition. Please include the affected commit or version in a private report.

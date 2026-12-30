@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Phone edition setup
+    url: https://github.com/abhhba/windroid-120hz/blob/main/docs/build-120hz.md
+    about: Build the PLK110 edition and verify its contents.
   - name: Known issues
-    url: https://github.com/WindySha/WinDroid/blob/main/KNOWN-ISSUES.md
+    url: https://github.com/abhhba/windroid-120hz/blob/main/KNOWN-ISSUES.md
     about: "Store apps that do not open, sound after the first setup, Android's child process limit: look here first."

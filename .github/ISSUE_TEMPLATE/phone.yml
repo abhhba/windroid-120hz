@@ -1,20 +1,24 @@
 name: How it runs on a phone
 description: Which phone, and how far Windows came. Also when everything works.
 title: "[phone] "
-labels: [phone]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        This tracker is for windroid-120hz. Remove coordinates, network names, serial numbers, private paths and account details from public reports.
+        Only the PLK110 phone profile enables 90/120 Hz. Include the selected mode and the scene you tested.
   - type: input
     id: phone
     attributes:
-      label: Phone, processor, Android version
-      placeholder: "Pixel 10 Pro, Tensor G5, Android 16"
+      label: Phone, GPU and Android version
+      placeholder: "PLK110, Adreno 840, Android 16"
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: WinDroid version
-      placeholder: "0.7.3"
+      placeholder: "0.7.8-phone.7 or Git commit"
     validations:
       required: true
   - type: dropdown

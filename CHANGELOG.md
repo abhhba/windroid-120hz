@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.8-phone.7 · PLK110
+
+- Select 60, 90 or 120 Hz across Android and the Windows display stack. See the [presentation measurements](phone/benchmarks/summary.json).
+- Fit the screen around the top corners, use edge gestures, pin the Android task and restart Windows from Settings.
+- Read sensors and connection status in Device+ and request a one-time foreground location check.
+- Build from a clean checkout using [Gradle](docs/build-120hz.md) without including the system image.
+
+## Upstream history
+
 Versions before 0.7.3 were never published; they are listed so that the numbers make sense.
 
 ## 0.7.8

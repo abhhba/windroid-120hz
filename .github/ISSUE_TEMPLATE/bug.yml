@@ -5,13 +5,18 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please read the [known issues](https://github.com/WindySha/WinDroid/blob/main/KNOWN-ISSUES.md) first. Apps from Microsoft's Store do not
+        This tracker is for windroid-120hz. Remove coordinates, network names, serial numbers, private paths and account details from public reports.
+        Only the PLK110 phone profile enables 90/120 Hz. Include the selected mode and the scene you tested.
+  - type: markdown
+    attributes:
+      value: |
+        Please read the [known issues](https://github.com/abhhba/windroid-120hz/blob/main/KNOWN-ISSUES.md) first. Apps from Microsoft's Store do not
         open; that is known and stays so. Do not post files of Windows or links to them.
   - type: input
     id: version
     attributes:
       label: WinDroid version
-      placeholder: "0.7.3"
+      placeholder: "0.7.8-phone.7 or Git commit"
     validations:
       required: true
   - type: input
