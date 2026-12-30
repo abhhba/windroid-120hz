@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 394" role="img" aria-labelledby="title desc">
+<title id="title">Actual presented frames per second on the OnePlus 15</title>
+<desc id="desc">Three swipe scenes on PLK110. Two early 60 Hz runs and the phone.7 build at 120 Hz. Higher is faster.</desc>
+<rect width="920" height="394" rx="14" fill="#101a2b"/>
+<g font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#ebf4ff">
+<text x="32" y="42" font-size="23" font-weight="600">Presented frames per second</text>
+<text x="888" y="41" font-size="15" fill="#aabed9" text-anchor="end">PLK110  /  1272 × 2596</text>
+<rect x="32" y="66" width="12" height="12" fill="#8093b5"/>
+<text x="53" y="78" font-size="16">Early CPU / 60 Hz</text>
+<rect x="244" y="66" width="12" height="12" fill="#57a7ff"/>
+<text x="265" y="78" font-size="16">Early GPU / 60 Hz</text>
+<rect x="469" y="66" width="12" height="12" fill="#55e2c4"/>
+<text x="490" y="78" font-size="16">phone.7 GPU / 120 Hz</text>
+<path d="M190.0 108V351" stroke="#30425d"/>
+<text x="190.0" y="375" font-size="14" text-anchor="middle" fill="#aabed9">0</text>
+<path d="M347.5 108V351" stroke="#30425d"/>
+<text x="347.5" y="375" font-size="14" text-anchor="middle" fill="#aabed9">30</text>
+<path d="M505.0 108V351" stroke="#30425d"/>
+<text x="505.0" y="375" font-size="14" text-anchor="middle" fill="#aabed9">60</text>
+<path d="M662.5 108V351" stroke="#30425d"/>
+<text x="662.5" y="375" font-size="14" text-anchor="middle" fill="#aabed9">90</text>
+<path d="M820.0 108V351" stroke="#30425d"/>
+<text x="820.0" y="375" font-size="14" text-anchor="middle" fill="#aabed9">120</text>
+<text x="32" y="149" font-size="18" font-weight="500">Start to apps</text>
+<rect x="190" y="115" width="202.12" height="15" rx="2" fill="#8093b5"/>
+<text x="401.12" y="128" font-size="16" fill="#8093b5">38.5</text>
+<rect x="190" y="137" width="316.05" height="15" rx="2" fill="#57a7ff"/>
+<text x="515.05" y="150" font-size="16" fill="#57a7ff">60.2</text>
+<rect x="190" y="159" width="630.00" height="15" rx="2" fill="#55e2c4"/>
+<text x="829.00" y="172" font-size="16" fill="#55e2c4">120.0</text>
+<text x="32" y="236" font-size="18" font-weight="500">App list</text>
+<rect x="190" y="202" width="270.90" height="15" rx="2" fill="#8093b5"/>
+<text x="469.90" y="215" font-size="16" fill="#8093b5">51.6</text>
+<rect x="190" y="224" width="316.05" height="15" rx="2" fill="#57a7ff"/>
+<text x="515.05" y="237" font-size="16" fill="#57a7ff">60.2</text>
+<rect x="190" y="246" width="631.57" height="15" rx="2" fill="#55e2c4"/>
+<text x="830.57" y="259" font-size="16" fill="#55e2c4">120.3</text>
+<text x="32" y="323" font-size="18" font-weight="500">Settings</text>
+<rect x="190" y="289" width="316.05" height="15" rx="2" fill="#8093b5"/>
+<text x="515.05" y="302" font-size="16" fill="#8093b5">60.2</text>
+<rect x="190" y="311" width="315.00" height="15" rx="2" fill="#57a7ff"/>
+<text x="514.00" y="324" font-size="16" fill="#57a7ff">60.0</text>
+<rect x="190" y="333" width="628.95" height="15" rx="2" fill="#55e2c4"/>
+<text x="827.95" y="346" font-size="16" fill="#55e2c4">119.8</text>
+</g>
+</svg>

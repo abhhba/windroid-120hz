@@ -1,0 +1,119 @@
+{
+  "original-start": {
+    "swipes": 6,
+    "n": 177,
+    "fps": 38.5,
+    "p50": 16.64,
+    "p95": 49.79,
+    "worst": 49.92,
+    "over42": 7.3
+  },
+  "original-list": {
+    "swipes": 6,
+    "n": 239,
+    "fps": 51.6,
+    "p50": 16.6,
+    "p95": 33.2,
+    "worst": 49.8,
+    "over42": 1.7
+  },
+  "original-settings": {
+    "swipes": 6,
+    "n": 282,
+    "fps": 60.2,
+    "p50": 16.6,
+    "p95": 16.63,
+    "worst": 16.64,
+    "over42": 0.0
+  },
+  "gpu-copy-start": {
+    "swipes": 6,
+    "n": 282,
+    "fps": 60.2,
+    "p50": 16.6,
+    "p95": 16.61,
+    "worst": 16.64,
+    "over42": 0.0
+  },
+  "gpu-copy-list": {
+    "swipes": 6,
+    "n": 282,
+    "fps": 60.2,
+    "p50": 16.6,
+    "p95": 16.63,
+    "worst": 16.64,
+    "over42": 0.0
+  },
+  "gpu-copy-settings": {
+    "swipes": 6,
+    "n": 281,
+    "fps": 60.0,
+    "p50": 16.6,
+    "p95": 16.6,
+    "worst": 33.28,
+    "over42": 0.0
+  },
+  "release7-120-start": {
+    "swipes": 16,
+    "n": 1226,
+    "fps": 120.0,
+    "p50": 8.3,
+    "p95": 8.32,
+    "worst": 16.63,
+    "over42": 0.0
+  },
+  "release7-120-list": {
+    "swipes": 16,
+    "n": 1230,
+    "fps": 120.3,
+    "p50": 8.3,
+    "p95": 8.31,
+    "worst": 16.63,
+    "over42": 0.0
+  },
+  "release7-120-settings": {
+    "swipes": 16,
+    "n": 1225,
+    "fps": 119.8,
+    "p50": 8.3,
+    "p95": 8.32,
+    "worst": 16.63,
+    "over42": 0.0
+  },
+  "v2-90-start": {
+    "swipes": 6,
+    "n": 342,
+    "fps": 90.4,
+    "p50": 11.07,
+    "p95": 11.07,
+    "worst": 11.08,
+    "over42": 0.0
+  },
+  "release7-continuous-start": {
+    "swipes": 80,
+    "n": 6137,
+    "fps": 120.0,
+    "p50": 8.3,
+    "p95": 8.32,
+    "worst": 16.64,
+    "over42": 0.0
+  },
+  "release7-pin-start": {
+    "swipes": 12,
+    "n": 921,
+    "fps": 120.3,
+    "p50": 8.3,
+    "p95": 8.31,
+    "worst": 16.6,
+    "over42": 0.0
+  },
+  "release7-restart-start": {
+    "swipes": 12,
+    "n": 920,
+    "fps": 120.0,
+    "p50": 8.3,
+    "p95": 8.31,
+    "worst": 16.63,
+    "over42": 0.0
+  }
+}
