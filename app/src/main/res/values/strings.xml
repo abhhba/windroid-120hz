@@ -55,7 +55,7 @@
     <string name="phone_edge_feedback_about">Feel a tap when a WinDroid swipe opens Start or goes back. Follows Android touch feedback settings.</string>
     <string name="phone_start_about">Swipe inward from the left edge to go back, or from the right edge to open Start. Turn off to leave both sides to Android and Windows.</string>
     <string name="phone_local_build">Local build. Install updates signed by the same developer. Windows image updates are available separately.</string>
-    <string name="app_name" translatable="false">WinDroid</string>
+    <string name="app_name" translatable="false">WinDroid Mobile</string>
     <string name="ask_install">Install Windows</string>
     <string name="ask_install_text">Download the system image %1$s, or import a windows.w10p file that you have already.</string>
     <string name="ask_repair">Windows has to be repaired</string>

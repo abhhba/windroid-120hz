@@ -1,8 +1,8 @@
-"""Build WinDroid Mobile on Windows with a locally compiled PocketNT kernel.
+"""Reproduce the original Windows-hosted build or prepare the emulator probe.
 
 Needs an Android 36 SDK, JDK 21, a Gradle 8.14.3 distribution (for its Kotlin compiler),
 and the matching upstream APK in work/phone. Run build_phone_kernel.py first.
-The default APK does not include a Windows image.
+For a new checkout, the normal Gradle build needs no upstream APK.
 """
 import hashlib
 import argparse
@@ -40,16 +40,15 @@ def edit(path, old, new):
 
 
 def guest_overlay(base, apk):
-    guest = OUT / "guest"
-    items = json.loads((guest / "manifest.json").read_text("utf-8"))
+    items = json.loads((ROOT / "phone/overlay.json").read_text("utf-8"))
     manifest = base.read("assets/overlay-manifest.tsv").rstrip(b"\n") + b"\n"
     for name, digest in sorted(items.items()):
-        if name == "Windows/System32/pntwifi.dll":
-            src = guest / "pntwifi.dll"
-        elif name.startswith("Programs/W10M/W10M.Device/") and ".." not in name:
-            src = guest / "packages" / name.removeprefix("Programs/W10M/")
-        else:
+        if name != "Windows/System32/pntwifi.dll" and not name.startswith("Programs/W10M/W10M.Device/"):
             raise ValueError("Unknown guest file " + name)
+        folder = (ROOT / "app/overlay").resolve()
+        src = (folder / name).resolve(strict=True)
+        if not src.is_relative_to(folder):
+            raise ValueError("Invalid guest path " + name)
         data = src.read_bytes()
         if hashlib.sha256(data).hexdigest() != digest or "assets/overlay/" + name in base.namelist():
             raise ValueError("Unexpected overlay content " + name)
@@ -59,7 +58,7 @@ def guest_overlay(base, apk):
     apk.writestr("assets/overlay-manifest.sha256", hashlib.sha256(manifest).hexdigest())
 
 
-def build(d, probe=False, local_image=False):
+def build(d, probe=False):
     package = APP + ".probe" if probe else APP
     os.environ["TMP"] = os.environ["TEMP"] = str(d)
     if hashlib.sha256(BASE.read_bytes()).hexdigest() != SHA:
@@ -68,10 +67,8 @@ def build(d, probe=False, local_image=False):
     run("java", "-jar", signer, "verify", BASE)
     res = d / "res"
     shutil.copytree(SRC / "res", res)
-    shutil.copytree(SRC.parent / "phone/res", res, dirs_exist_ok=True)
-    edit(res / "values/ic_launcher_background.xml", "#2B73B8", "#123663")
-    edit(res / "xml/shortcuts.xml", 'targetPackage="run.w10m.app"', f'targetPackage="{package}"')
-    edit(res / "values/strings.xml", ">WinDroid</string>", ">WinDroid Mobile</string>")
+    if probe:
+        edit(res / "xml/shortcuts.xml", f'targetPackage="{APP}"', f'targetPackage="{package}"')
     manifest = d / "AndroidManifest.xml"
     shutil.copyfile(SRC / "AndroidManifest.xml", manifest)
     edit(manifest, "<manifest ", '<manifest package="run.w10m.app" ')
@@ -79,9 +76,6 @@ def build(d, probe=False, local_image=False):
     if probe:
         edit(manifest, "</manifest>", f'<instrumentation android:name="run.w10m.app.DisplayCheck" android:targetPackage="{package}" /></manifest>')
         edit(res / "values/strings.xml", ">WinDroid Mobile</string>", ">Display Check</string>")
-    edit(manifest, '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />', "")
-    # Wi-Fi selection is delegated to Android. This variant never starts an AP scan.
-    edit(manifest, '<uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />', "")
     edit(manifest, "<application", '<application android:extractNativeLibs="true"')
     aapt = TOOLS / "aapt2.exe"
     run(aapt, "compile", "--dir", res, "-o", d / "compiled.zip")
@@ -120,20 +114,10 @@ internal object BuildConfig {
             guest_overlay(base, apk)
         for dex in d.glob("classes*.dex"):
             apk.write(dex, dex.name)
-        if local_image:
-            # Private first install only. Replace with the small signed build after setup.
-            pack = OUT / "windows.w10p"
-            digest = hashlib.sha256()
-            with pack.open("rb") as stream:
-                for block in iter(lambda: stream.read(1024 * 1024), b""):
-                    digest.update(block)
-            if digest.hexdigest() != "699642fe3120616318868dd790d2729b856e0faeaf6e6513431a5ec1a80624f9":
-                raise ValueError("Wrong image for v0.7.6")
-            apk.write(pack, "assets/windows.w10p", zipfile.ZIP_STORED)
     aligned = d / "aligned.apk"
     run(TOOLS / "zipalign.exe", "-f", 4, unsigned, aligned)
     key = Path.home() / ".android/debug.keystore"
-    signed = d / ("private-install.apk" if local_image else "DisplayCheck.apk" if probe else "WinDroid-Mobile.apk")
+    signed = d / ("DisplayCheck.apk" if probe else "WinDroid-Mobile.apk")
     run("java", "-jar", signer, "sign", "--ks", key, "--ks-key-alias", "androiddebugkey",
         "--ks-pass", "pass:android", "--out", signed, aligned)
     run("java", "-jar", signer, "verify", "--print-certs", signed)
@@ -143,9 +127,7 @@ internal object BuildConfig {
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--probe", action="store_true", help="Build only the isolated display test app")
-    mode.add_argument("--local-image", action="store_true", help="For this phone only, never distribute")
+    parser.add_argument("--probe", action="store_true", help="Build only the isolated display test app")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
-        build(Path(folder), args.probe, args.local_image)
+        build(Path(folder), args.probe)

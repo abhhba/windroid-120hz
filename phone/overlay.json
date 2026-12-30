@@ -1,0 +1,11 @@
+{
+  "Programs/W10M/W10M.Device/AppxManifest.xml": "674f2126f50348ac353dd98a60f0b9dad053ec3a9c6779e8d1b57527a20df36f",
+  "Programs/W10M/W10M.Device/Assets/Small.png": "04a3c0590a325e6123c2f318cf675c0fee29aadc3526cb7209d7509dfbd5fd7a",
+  "Programs/W10M/W10M.Device/Assets/Splash.png": "232375750f1a5b9842305b76030dc615f2e51ae5c780aeebd5c3e3bbecfd6f49",
+  "Programs/W10M/W10M.Device/Assets/Store.png": "aaf1d23b6f0b2eaf5eb9c8d3cce6f7959e50b07b41f4fe6cc4c6337884af3577",
+  "Programs/W10M/W10M.Device/Assets/Tile.png": "7463a03ffb5d0661b8e30b745b5638033744b9670fc79bff9798b4b7f2909808",
+  "Programs/W10M/W10M.Device/Assets/Tile71.png": "491832c5811f0b5919b3d5a31dfbda1b6d2481318b94f5e83a6dc8df7bad1705",
+  "Programs/W10M/W10M.Device/devicehub.exe": "9304e12104e59e26d347ae46f569aac0508310572971d91f6b488f98414212d3",
+  "Programs/W10M/W10M.Device/resources.pri": "52b63677d8961cc2c6dca0e475e417431b2ac257e761ec735ab67d5c1f1f48ce",
+  "Windows/System32/pntwifi.dll": "63b94ab465eac4277860073112ca7e97f76d4acce0ae9bb268842e057f47315a"
+}

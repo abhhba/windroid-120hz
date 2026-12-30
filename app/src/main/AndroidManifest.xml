@@ -5,8 +5,7 @@
     <!-- Which network Windows is on, and when it changes. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <!-- Android gives the names of Wi-Fi networks to no app without these. Asked for when the user looks at the networks in Windows. -->
+    <!-- Device+ requests a one-time fix only from the foreground. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
@@ -21,8 +20,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Asked for when a Windows program first wants the camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- In-app self-update opens the downloaded APK in Android's package installer. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
