@@ -20,17 +20,22 @@ val updateRepo = providers.gradleProperty("w10m.updateRepo").getOrElse(imageRepo
 val imageTag = providers.gradleProperty("w10m.imageTag").getOrElse("v${appVersion.substringBefore('-')}")
 val imageAsset = providers.gradleProperty("w10m.imageAsset").getOrElse("windows.w10p")
 
+val compileSdkVer = providers.gradleProperty("w10m.compileSdk").map(String::toInt).getOrElse(36)
+val buildToolsVer = providers.gradleProperty("w10m.buildTools").getOrElse("36.0.0")
+val ndkVer = providers.gradleProperty("w10m.ndk").getOrElse("28.2.13676358")
+val customJdk = providers.gradleProperty("w10m.jdk").orNull
+
 android {
     namespace = "run.w10m.app"
-    compileSdk = 36
-    buildToolsVersion = "36.0.0"
-    ndkVersion = "28.2.13676358" // the compiler and linker of the crates, and to strip the executables
+    compileSdk = compileSdkVer
+    buildToolsVersion = buildToolsVer
+    ndkVersion = ndkVer // the compiler and linker of the crates, and to strip the executables
 
     defaultConfig {
         applicationId = "run.w10m.app"
         minSdk = 31
         // Not 28, which would allow execve() and execmod for files of the app: see docs/research/05-app-packaging.md.
-        targetSdk = 36
+        targetSdk = minOf(36, compileSdkVer)
         versionCode = appVersionCode
         versionName = appVersion
         buildConfigField("String", "IMAGE_REPO", "\"$imageRepo\"")
@@ -40,6 +45,10 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         // Beside the installation that somebody else is testing.
         providers.gradleProperty("w10m.suffix").orNull?.let { applicationIdSuffix = it }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
     buildFeatures { buildConfig = true }
     buildTypes {
@@ -58,7 +67,15 @@ android {
     lint { checkReleaseBuilds = false }
 }
 
-kotlin { jvmToolchain(21) }
+kotlin {
+    if (customJdk == null) {
+        jvmToolchain(21)
+    } else {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        }
+    }
+}
 
 /** A crate for the phone, built with cargo; cargo knows itself when there is nothing to do. */
 abstract class Cargo @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
@@ -67,21 +84,26 @@ abstract class Cargo @Inject constructor(private val exec: ExecOperations) : Def
 
     @TaskAction
     fun run() {
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
+        val cargoName = if (isWin) "cargo.exe" else "cargo"
         // rustup puts cargo into the user's directory; whether that is on the PATH depends on who starts Gradle.
         val places = System.getenv("PATH").orEmpty().split(File.pathSeparator) + (System.getProperty("user.home") + "/.cargo/bin")
-        val cargo = places.map { File(it, "cargo") }.firstOrNull { it.canExecute() }
+        val cargo = places.map { File(it, cargoName) }.firstOrNull { it.isFile && it.canExecute() }
             ?: throw GradleException("no cargo: install Rust (https://rustup.rs) and `rustup target add aarch64-linux-android`")
-        // The only directory there is the one for this computer: darwin-x86_64, linux-x86_64.
+        // The only directory there is the one for this computer: darwin-x86_64, linux-x86_64, windows-x86_64.
         val tools = ndk.get().dir("toolchains/llvm/prebuilt").asFile.listFiles().orEmpty().map { it.resolve("bin") }.firstOrNull { it.isDirectory }
             ?: throw GradleException("no compiler in the NDK ${ndk.get()}")
+        val clang = tools.resolve(if (isWin) "aarch64-linux-android31-clang.cmd" else "aarch64-linux-android31-clang").path
+        val clangxx = tools.resolve(if (isWin) "aarch64-linux-android31-clang++.cmd" else "aarch64-linux-android31-clang++").path
+        val ar = tools.resolve(if (isWin) "llvm-ar.exe" else "llvm-ar").path
         exec.exec {
             workingDir = crate.get().asFile
             commandLine(cargo.path, "build", "--release", "--locked", "--target", "aarch64-linux-android")
             // Before what ~/.cargo/config.toml says, so that every computer builds the same. 31 is minSdk.
-            environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", tools.resolve("aarch64-linux-android31-clang").path)
-            environment("CC_aarch64_linux_android", tools.resolve("aarch64-linux-android31-clang").path)
-            environment("CXX_aarch64_linux_android", tools.resolve("aarch64-linux-android31-clang++").path)
-            environment("AR_aarch64_linux_android", tools.resolve("llvm-ar").path)
+            environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", clang)
+            environment("CC_aarch64_linux_android", clang)
+            environment("CXX_aarch64_linux_android", clangxx)
+            environment("AR_aarch64_linux_android", ar)
             // Messages name source files: not with the folders, and so the user name, of whoever builds.
             val folders = listOf((System.getenv("CARGO_HOME") ?: (System.getProperty("user.home") + "/.cargo")) to "/cargo", workingDir.parentFile.parent to "/WinDroid")
             environment("CARGO_ENCODED_RUSTFLAGS", folders.joinToString("\u001f") { (from, to) -> "--remap-path-prefix=$from=$to" })
