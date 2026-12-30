@@ -4,6 +4,11 @@ import kotlin.math.roundToInt
 
 /** A panel stays fixed for the lifetime of a Windows session, even in multi-window mode. */
 internal object PhoneLayout {
+    // 60 Hz is the safe guest clock even on a fixed-rate Android display.
+    fun supportedRates(rates: List<Float>): List<Int> = listOf(60, 90, 120).filter { hz ->
+        hz == 60 || rates.any { kotlin.math.abs(it - hz) < 0.5f }
+    }
+
     enum class Panel(val w: Int, val h: Int, val top: Int = 0) {
         STOCK(1440, 2560),
         EDGE(1272, 2772),

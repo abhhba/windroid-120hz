@@ -38,6 +38,10 @@ class DisplayCheck : Instrumentation() {
     private fun next() = lines.poll(3, TimeUnit.SECONDS) ?: error("Missing guest input")
 
     override fun onCreate(arguments: Bundle?) {
+        check(PhoneLayout.supportedRates(emptyList()) == listOf(60))
+        check(PhoneLayout.supportedRates(listOf(60f, 89.91f, 144f)) == listOf(60, 90))
+        check(PhoneLayout.supportedRates(listOf(119.88f, 120f)) == listOf(60, 120))
+        check(PhoneLayout.supportedRates(listOf(120f, 90f, 60f)) == listOf(60, 90, 120))
         hold = arguments?.getString("hold")?.toLongOrNull()?.coerceIn(0L, 180000L) ?: 0L
         fill = arguments?.getString("fill") != "false"
         round = arguments?.getString("round") == "true"

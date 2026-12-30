@@ -334,7 +334,7 @@ class Session private constructor(private val context: Context) : Link.Listener 
 
     private fun startKernel() {
         val mine = round
-        startingDesktop = windows.onePlusPanel
+        startingDesktop = windows.phoneEdition
         // Retain access to the menu even if the Start app cannot be drawn.
         if (startingDesktop) main.postDelayed({ if (mine == round && state == State.Running) showMenu() }, 18000)
         refreshHz = if (settingUp) 60 else windows.refreshHz

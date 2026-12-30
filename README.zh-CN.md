@@ -6,13 +6,13 @@
 [![Tests](https://github.com/abhhba/windroid-120hz/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/abhhba/windroid-120hz/actions/workflows/test.yml)
 [![GPLv3](https://img.shields.io/badge/license-GPLv3-285C86)](LICENSE)
 
-这是面向**一加 15（PLK110）**的 WinDroid 独立版本。Windows 10 Mobile 运行在 Android 应用内，无需 root 或刷机。可以选择 60、90、120 Hz，Android 显示请求、Windows 显示模式和 PocketNT 的画面输出时钟会一起切换。
+WinDroid 120Hz 可以在 Android 应用中运行 Windows 10 Mobile，无需 root 或刷机。适用于采用 4 KB 内存页的 ARM64 设备，要求 Android 12 及以上。
 
-高刷适配在一台 Android 16、ColorOS、Adreno 840 的 PLK110 上实测。仅在机型和包名 `run.w10m.app.phone` 同时匹配时启用。首次配置 Windows 时固定使用 60 Hz，其他机型也保留 60 Hz 默认值。
+首次设置 Windows 使用 60 Hz。设置完成后，应用会根据当前分辨率下 Android 报告的显示模式提供 90 Hz 和 120 Hz 选项。重启 Windows 后，Android 显示请求、Windows 显示模式和 PocketNT 画面输出时钟同步切换。实际帧率受设备性能和节电策略影响。
 
 ## 真机滑动表现
 
-![PLK110 的实际呈现帧率。最终版开始屏幕、应用列表和设置页分别为 120.0、120.3 和 119.8 FPS。](phone/benchmarks/fps.svg)
+![一台 Android 16 手机 的实际呈现帧率。phone.7 版开始屏幕、应用列表和设置页分别为 120.0、120.3 和 119.8 FPS。](phone/benchmarks/fps.svg)
 
 | phone.7 的滑动场景 | 平均 FPS | 帧间隔 P95 | 间隔数 |
 |---|---:|---:|---:|
@@ -42,9 +42,9 @@ Windows 系统界面、内置应用和输入法取决于镜像。本次检查的
 
 ## 手机功能
 
-- **显示与触控**。默认以 1272 × 2596 原生绘制，顶部让出 176 像素避开圆角。也可选择 1272 × 2772 原生贴边全屏，部分内容会被挖孔遮挡。左侧内滑返回，右侧内滑打开开始屏幕。
+- **显示与触控**。默认保持画面比例。匹配 1272 × 2772 屏幕时可用 1272 × 2596 原生绘制，顶部让出 176 像素避开圆角。也可选择 1272 × 2772 原生贴边全屏，部分内容会被挖孔遮挡。左侧内滑返回，右侧内滑打开开始屏幕。
 - **电源与固定**。开关机时保留 Windows 自己输出的画面，可从系统页重启。在「设备与连接」里可使用 Android 系统固定和手动解除。
-- **Windows 里的设备+**。查看网络状态、通过 Android 面板切换网络、读取运动和环境传感器。此机型默认开启 Windows 传感器访问，可手动关闭。应用失焦时暂停硬件监听。
+- **Windows 里的设备+**。查看网络状态、通过 Android 面板切换网络、读取运动和环境传感器。可在设置中开启或关闭 Windows 传感器访问。应用失焦时暂停硬件监听。
 - **定位隐私**。在前台主动点击单次定位后可估算真北。设备+ 可显示精度和采样时间。经纬度不会显示、保存或传入 Windows。Windows 应用没有全局 GPS 服务。
 
 ## 源码与致谢

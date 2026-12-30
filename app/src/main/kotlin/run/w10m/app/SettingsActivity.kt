@@ -287,7 +287,7 @@ class SettingsActivity : Activity() {
                 addView(row, look.full(0))
             }
             entry(R.drawable.ic_system, Page.SYSTEM)
-            if (session.windows.onePlusPanel || packageName.endsWith(".phone.probe")) entry(R.drawable.ic_device, Page.PHONE)
+            if (session.windows.phoneEdition || packageName.endsWith(".phone.probe")) entry(R.drawable.ic_device, Page.PHONE)
             entry(R.drawable.ic_image, Page.IMAGE)
             entry(R.drawable.ic_update, Page.UPDATE)
             entry(R.drawable.ic_log, Page.LOGS)
@@ -308,7 +308,7 @@ class SettingsActivity : Activity() {
             session.windows.mobileWifi = it
         }
         heading(R.string.phone_sensors)
-        if (session.windows.onePlusPanel) {
+        if (session.windows.phoneEdition) {
             toggle(R.string.phone_win_sensors, R.string.phone_win_sensors_about, session.windows.mobileSensors) {
                 session.windows.mobileSensors = it
                 if (!it) session.hub.blockSensors()
@@ -379,7 +379,7 @@ class SettingsActivity : Activity() {
             addView(renderer, look.full(10))
             heading(R.string.phone_display)
             val modes = buildList {
-                if (session.windows.onePlusPanel) {
+                if (session.windows.nativePanel) {
                     add(PhoneLayout.Mode.ROUND to R.string.phone_round)
                     add(PhoneLayout.Mode.EDGE to R.string.phone_native)
                 }
@@ -409,16 +409,16 @@ class SettingsActivity : Activity() {
             }
             addView(group, look.full(6))
             addView(look.text(13f, look.soft).apply {
-                setText(if (session.windows.onePlusPanel) R.string.phone_native_about else R.string.phone_fill_about)
+                setText(if (session.windows.nativePanel) R.string.phone_native_about else R.string.phone_fill_about)
             }, look.full(4))
             toggle(R.string.phone_start, R.string.phone_start_about, session.windows.edgeStart) { session.windows.edgeStart = it }
             toggle(R.string.phone_edge_feedback, R.string.phone_edge_feedback_about, session.windows.edgeFeedback) {
                 session.windows.edgeFeedback = it
             }
-            if (session.windows.onePlusPanel) {
+            if (session.windows.phoneEdition) {
                 heading(R.string.phone_refresh)
                 val rates = RadioGroup(context).apply { orientation = LinearLayout.HORIZONTAL }
-                for (hz in listOf(60, 90, 120)) {
+                for (hz in session.windows.refreshOptions) {
                     rates.addView(RadioButton(context).apply {
                         id = View.generateViewId()
                         tag = hz
@@ -522,7 +522,7 @@ class SettingsActivity : Activity() {
     private fun showRenderer(retry: Boolean = false) {
         main.removeCallbacks(retryRenderer)
         if (!retry) remainingChecks = 5
-        if (!session.windows.onePlusPanel || session.state != Session.State.Running) return
+        if (!session.windows.phoneEdition || session.state != Session.State.Running) return
         val current = session.link ?: return
         Thread({
             val driver = session.windows.startRenderer()
@@ -550,7 +550,7 @@ class SettingsActivity : Activity() {
                 Session.State.Off, Session.State.Limited -> if (w.lacksPack()) R.string.image_installed_none else R.string.off
             },
         )
-        val showing = s == Session.State.Running && w.onePlusPanel
+        val showing = s == Session.State.Running && w.phoneEdition
         if (::rateInfo.isInitialized) {
             rateInfo.showIf(showing && session.lastDisplayHz > 0)
             rateInfo.text = getString(R.string.phone_refresh_now, session.refreshHz, session.lastDisplayHz)

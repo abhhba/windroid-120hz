@@ -54,25 +54,48 @@ class Windows(private val context: Context) {
     enum class FirstStart { AHEAD, BEGUN, DONE }
 
     private val choices = context.getSharedPreferences("choices", Context.MODE_PRIVATE)
-    val onePlusPanel = context.packageName == "run.w10m.app.phone" && android.os.Build.MODEL == "PLK110"
+    val phoneEdition = context.packageName == "run.w10m.app.phone"
+    private val display get() = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+        ?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+    val nativePanel: Boolean get() {
+        val mode = display?.mode ?: return false
+        return phoneEdition && mode.physicalWidth == PhoneLayout.Panel.EDGE.w &&
+            mode.physicalHeight == PhoneLayout.Panel.EDGE.h
+    }
+
+    val refreshOptions: List<Int> get() {
+        val screen = display
+        val current = screen?.mode
+        if (!phoneEdition || screen == null || current == null) return listOf(60)
+        val rates = screen.supportedModes.filter {
+            it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
+        }.flatMap { listOf(it.refreshRate) + it.alternativeRefreshRates.toList() }
+        return PhoneLayout.supportedRates(rates)
+    }
+
+    // Preserve phone.7 defaults and its GPU workaround without enabling sensors on new devices.
+    private val legacyDefaults = phoneEdition && android.os.Build.MODEL == "PLK110"
 
     internal var refreshHz: Int
-        get() = if (onePlusPanel) choices.getInt("refreshHz", 120).takeIf { it in setOf(60, 90, 120) } ?: 60 else 60
+        get() {
+            val options = refreshOptions
+            return choices.getInt("refreshHz", if (legacyDefaults) 120 else 60).takeIf { it in options } ?: 60
+        }
         set(hz) = choices.edit().putInt("refreshHz", hz).apply()
 
     internal var mobileWifi: Boolean
-        get() = onePlusPanel && choices.getBoolean("mobileWifi", true)
+        get() = phoneEdition && choices.getBoolean("mobileWifi", legacyDefaults)
         set(enabled) = choices.edit().putBoolean("mobileWifi", enabled).apply()
 
     internal var mobileSensors: Boolean
-        get() = onePlusPanel && choices.getBoolean("mobileSensors", true)
+        get() = phoneEdition && choices.getBoolean("mobileSensors", legacyDefaults)
         set(enabled) = choices.edit().putBoolean("mobileSensors", enabled).apply()
 
     internal var phoneMode: PhoneLayout.Mode
         get() {
             val saved = choices.getString(PhoneLayout.MODE, null)
             val mode = PhoneLayout.Mode.entries.firstOrNull { it.name == saved }
-            if (onePlusPanel) return mode ?: PhoneLayout.Mode.ROUND
+            if (nativePanel) return mode ?: PhoneLayout.Mode.ROUND
             return mode?.takeIf { it.panel == PhoneLayout.Panel.STOCK } ?: PhoneLayout.Mode.FIT
         }
         set(mode) = choices.edit().putString(PhoneLayout.MODE, mode.name).apply()
@@ -82,7 +105,7 @@ class Windows(private val context: Context) {
      * Android on the PLK110 does not permit hard links here. Keep all originals untouched. */
     internal fun preparePanel(): PhoneLayout.Panel {
         val panel = phoneMode.panel
-        if (!onePlusPanel || panel == PhoneLayout.Panel.STOCK || firstStart() != FirstStart.DONE) return PhoneLayout.Panel.STOCK
+        if (!nativePanel || panel == PhoneLayout.Panel.STOCK || firstStart() != FirstStart.DONE) return PhoneLayout.Panel.STOCK
         // With 1272x2772, a file trace of dwm on the PLK110 showed a lookup for
         // ShellChromeAssets480x800.DLL. UIX uses this resource name for unfamiliar panels.
         val label = "480x800"
@@ -144,7 +167,7 @@ class Windows(private val context: Context) {
 
     /** Whether Start is drawn by the phone's GPU and not by the processor. Counts from the next start of Windows. */
     var gpu: Boolean
-        get() = choices.getBoolean("gpu", onePlusPanel)
+        get() = choices.getBoolean("gpu", legacyDefaults)
         set(on) = choices.edit().putBoolean("gpu", on).apply()
 
     /** Whether there is a choice: the driver is a file of ours on Windows' drive, and not every image has it. */
@@ -830,7 +853,7 @@ class Windows(private val context: Context) {
             environment()["POCKETNT_GPU"] = if (useGpu) "1" else "0"
             // On PLK110, the bundled pntgpu --probe reports "no such memory" with the
             // external-FD arena on Adreno 840. The driver's copy path passes its self-test.
-            if (onePlusPanel && useGpu) environment()["POCKETNT_GPU_MEMORY"] = "copy"
+            if (legacyDefaults && useGpu) environment()["POCKETNT_GPU_MEMORY"] = "copy"
             // How many processes Windows may have. The kernel ends suspended apps before it goes over, as Windows does
             // when memory is short.
             environment()["POCKETNT_PROCESSES"] = if (limited) "$PROCESSES" else "0"

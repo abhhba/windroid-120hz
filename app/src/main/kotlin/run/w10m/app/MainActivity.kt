@@ -225,7 +225,7 @@ class MainActivity : Activity() {
     }
 
     private fun requestRate() {
-        if (!session.windows.onePlusPanel) return
+        if (!session.windows.phoneEdition) return
         val hz = if (resumed && hasWindowFocus() && session.state == Session.State.Running && !isInMultiWindowMode)
             session.refreshHz else 0
         val current = display?.mode

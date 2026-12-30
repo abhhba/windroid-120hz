@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recompute the PLK110 presentation statistics offline with Python 3.9+."""
+"""Recompute the presentation statistics offline with Python 3.9+."""
 
 import argparse
 import json
@@ -29,12 +29,12 @@ def summarise(samples):
 def chart(results):
     # The chart and the table use the same estimates, without fitting a trend line.
     lines = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 394" role="img" aria-labelledby="title desc">',
-             '<title id="title">Actual presented frames per second on the OnePlus 15</title>',
-             '<desc id="desc">Three swipe scenes on PLK110. Two early 60 Hz runs and the phone.7 build at 120 Hz. Higher is faster.</desc>',
+             '<title id="title">Actual presented frames per second on Android</title>',
+             '<desc id="desc">Three swipe scenes on Android. Two early 60 Hz runs and the phone.7 build at 120 Hz. Higher is faster.</desc>',
              '<rect width="920" height="394" rx="14" fill="#101a2b"/>',
              '<g font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#ebf4ff">',
              '<text x="32" y="42" font-size="23" font-weight="600">Presented frames per second</text>',
-             '<text x="888" y="41" font-size="15" fill="#aabed9" text-anchor="end">PLK110  /  1272 × 2596</text>']
+             '<text x="888" y="41" font-size="15" fill="#aabed9" text-anchor="end">Android  /  1272 × 2596</text>']
     for i, (_, label, color) in enumerate(RUNS):
         x = (32, 244, 469)[i]
         lines += [f'<rect x="{x}" y="66" width="12" height="12" fill="{color}"/>',

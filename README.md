@@ -6,13 +6,13 @@
 [![Tests](https://github.com/abhhba/windroid-120hz/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/abhhba/windroid-120hz/actions/workflows/test.yml)
 [![GPLv3](https://img.shields.io/badge/license-GPLv3-285C86)](LICENSE)
 
-An independent edition of WinDroid for the **OnePlus 15 (PLK110)**. It runs Windows 10 Mobile inside an Android app. Choose 60, 90 or 120 Hz in Settings. The Android display request, Windows display mode and PocketNT scanout clock use the same rate. No root or firmware changes are needed.
+WinDroid 120Hz runs Windows 10 Mobile in an Android app without root or firmware changes. It targets ARM64 devices running Android 12 or later with 4 KB memory pages.
 
-The 120 Hz profile was measured on one PLK110 with Android 16, ColorOS and an Adreno 840. It is enabled only for that model and the `run.w10m.app.phone` package. Other devices keep the 60 Hz guest default. First setup always uses 60 Hz.
+Windows starts at 60 Hz during setup. After setup, Settings offers 90 and 120 Hz when Android reports those modes at the current resolution. A restart applies the selected rate to the Android display request, Windows display mode and PocketNT scanout clock. Actual frame rates depend on the device and power policy.
 
 ## What ran at 120 Hz?
 
-![Presented FPS during swipes on the PLK110. The phone.7 build averaged 120.0 in Start, 120.3 in the app list and 119.8 in Settings.](phone/benchmarks/fps.svg)
+![Presented FPS during swipes on one Android 16 phone. The phone.7 build averaged 120.0 in Start, 120.3 in the app list and 119.8 in Settings.](phone/benchmarks/fps.svg)
 
 | Swipe on the phone.7 build | Mean FPS | P95 frame time | Intervals |
 |---|---:|---:|---:|
@@ -42,9 +42,9 @@ The Windows shell, built-in apps and keyboards depend on the image. In the teste
 
 ## Phone features
 
-- **Display and touch.** The default 1272 × 2596 panel clears the 176 px top corners. A native 1272 × 2772 mode fills the screen and can hide content under the camera. Swipe inward from the left for Back or from the right for Start.
+- **Display and touch.** The default preserves proportions. On matching 1272 × 2772 displays, the 1272 × 2596 panel clears the 176 px top corners. A native 1272 × 2772 mode fills the screen and can hide content under the camera. Swipe inward from the left for Back or from the right for Start.
 - **Power and pinning.** Watch the frames Windows sends on startup and shutdown. Restart from System. Android screen pinning is available under **Phone and connections** with manual unpinning.
-- **Device+ in Windows.** Inspect network status, switch networks using Android's panel, and read motion and environmental sensors. On this phone profile Windows sensor access starts enabled and can be disabled. Hardware listeners pause when the app loses focus.
+- **Device+ in Windows.** Inspect network status, switch networks using Android's panel, and read motion and environmental sensors. Control Windows sensor access in Settings. Hardware listeners pause when the app loses focus.
 - **Location.** A foreground, one-time request can estimate true north. Device+ can show accuracy and age. Latitude and longitude are never displayed, saved or passed to Windows. Windows apps do not get a global GPS provider.
 
 ## Code and provenance

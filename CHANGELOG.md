@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.7.8-phone.7 · PLK110
+## 0.7.8-phone.9
+
+- Offer 90 and 120 Hz on compatible Android displays at the active resolution.
+- Open Device+ controls, screen pinning and restart controls to all phone edition users.
+- Keep the fixed native modes specific to 1272 × 2772 displays.
+
+## 0.7.8-phone.8
+
+- Localize WinDroid and Device+ in English, Simplified Chinese, Japanese, Korean, French and German.
+
+## 0.7.8-phone.7
 
 - Select 60, 90 or 120 Hz across Android and the Windows display stack. See the [presentation measurements](phone/benchmarks/summary.json).
 - Fit the screen around the top corners, use edge gestures, pin the Android task and restart Windows from Settings.

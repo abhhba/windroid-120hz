@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         This tracker is for windroid-120hz. Remove coordinates, network names, serial numbers, private paths and account details from public reports.
-        Only the PLK110 phone profile enables 90/120 Hz. Include the selected mode and the scene you tested.
+        Available rates depend on the current display mode. Include the selected mode and the scene you tested.
   - type: markdown
     attributes:
       value: |
@@ -16,7 +16,7 @@ body:
     id: version
     attributes:
       label: WinDroid version
-      placeholder: "0.7.8-phone.7 or Git commit"
+      placeholder: "0.7.8-phone.9 or Git commit"
     validations:
       required: true
   - type: input

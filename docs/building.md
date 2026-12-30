@@ -10,7 +10,7 @@ The defaults build the phone package without a Windows image. Paths are relative
 | --- | --- |
 | `w10m.pack` | Empty by default. Never distribute an APK containing a private Windows pack. |
 | `w10m.kernel` | Directory with both `pocketnt` and `pntgpu`. Defaults to `work/build/kernel`. |
-| `w10m.suffix` | Adds a package suffix for parallel testing. This changes the ID and disables the PLK110 hardware profile. |
+| `w10m.suffix` | Adds a package suffix for parallel testing. This changes the ID and disables phone edition features. |
 | `w10m.build` | Override the build output folder. |
 
 ## Tests

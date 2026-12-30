@@ -1,12 +1,12 @@
-# WinDroid Mobile on PLK110
+# WinDroid Mobile field tests
 
 [Build from a fresh checkout](build-120hz.md) · [Project home](../README.md)
 
 > These are field notes for the original phone build. The current Gradle build needs neither a Windows reference drive nor a previous APK.
 
-**OnePlus 15 (PLK110) · 0.7.8-phone.7 · Image v0.7.6**
+**0.7.8-phone.7 · Image v0.7.6**
 
-This local build targets a PLK110 running Android 16 and ColorOS at 1272 × 2772 and 560 dpi with three-button navigation. Windows 10 Mobile runs inside WinDroid. Android remains the host. No root access or firmware change is required. The package name is `run.w10m.app.phone`.
+The test device ran Android 16 and ColorOS at 1272 × 2772 and 560 dpi with three-button navigation. Windows 10 Mobile runs inside WinDroid. Android remains the host. No root access or firmware change is required. The package name is `run.w10m.app.phone`.
 
 ## Getting started
 
@@ -47,7 +47,7 @@ A single fix supplies accuracy, age and speed when available. The phone estimate
 
 ## Results and limits
 
-The measurements below use actual presentation timestamps from SurfaceFlinger on this PLK110 at 1272 × 2596 guest resolution. FPS is the mean rate during the active part of a swipe. The last three columns apply to 0.7.8-phone.7.
+The measurements below use actual presentation timestamps from SurfaceFlinger on this device at 1272 × 2596 guest resolution. FPS is the mean rate during the active part of a swipe. The last three columns apply to 0.7.8-phone.7.
 
 | Scene | Earlier CPU / 60 Hz | Earlier GPU / 60 Hz | Final GPU / 120 Hz | Final P95 interval | Final intervals |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -65,7 +65,7 @@ Two further Start checks used the same guest session.
 - Eight consecutive groups of five round trips took 121.3 seconds including sampling. The 80 swipes yielded 6,137 intervals at 120.0 FPS overall, 120.0 in the first half and 120.1 in the second. P95 frame time was 8.32 ms and the longest interval was 16.64 ms. Thermal status was 0 before the run and after every group. Battery temperature while charging ranged from 30.4 to 31.2 °C. Chip temperature was not measured.
 
 - **On the phone** we verified normal shutdown, installation over an earlier build with the same signing key, guest restart, gear and edge gestures, a round trip through the network panel, and HTTPS 200 over Wi-Fi with a VPN. Windows saw an anonymized Wi-Fi adapter. The guest process survived the trip to the network panel. Device+ and Android both showed 50% and charging. The guest was set to UTC−08:00 manually. Enabling automatic time zone and a 24-hour clock in Windows Settings matched the phone at UTC+08:00 and survived a restart. Android clock settings were unchanged.
-- **Sensors on this device** include acceleration, angular velocity, magnetic field, rotation vector, light, proximity, linear acceleration and gravity. Windows returned those eight plus inclinometer, compass and simple orientation, 11 readings in all. In consecutive checks both the live dial and Windows reported 254° W. PLK110 exposed no barometer. The sensor switch was also tested on the phone with an earlier build. Haptic strength and other individual sensor apps were outside these tests.
+- **Sensors on this device** include acceleration, angular velocity, magnetic field, rotation vector, light, proximity, linear acceleration and gravity. Windows returned those eight plus inclinometer, compass and simple orientation, 11 readings in all. In consecutive checks both the live dial and Windows reported 254° W. The phone exposed no barometer. The sensor switch was also tested on the phone with an earlier build. Haptic strength and other individual sensor apps were outside these tests.
 - **Screen pinning** reached the ColorOS confirmation on the phone. We dismissed the prompt and left it unpinned. Both approximate and precise location remain ungranted. We did not test a real fix or satellite accuracy. An Android 15 emulator verified the full pinning sequence, staying in the app on Home, blocking the external network panel and unpinning in the app.
 - **All 31 emulator checks passed**, including 25 geometry and input cases, denied location, mock precise fixes, timeouts, approximate fixes from the fused and network providers, and a cellular disconnect and reconnect. The tests cover cancellation, clearing, expiry and losing focus. Three Windows programs ran from a separate temporary test drive on the phone. They checked GDI and display modes at 60/90/120 Hz, fallback on invalid rates, independent reader thresholds, overlapped reads, cancellation and revocation. The phone's mobile data and VPN settings were unchanged.
 

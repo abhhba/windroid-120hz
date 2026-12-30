@@ -3,11 +3,11 @@
 ## What to expect
 
 Windows' programs run with the rights of the Android app that hosts them, and nothing more: Android's sandbox is the boundary.
-A Windows camera request can prompt for Android camera permission. On PLK110, Device+ can request a single location fix
+A Windows camera request can prompt for Android camera permission. Device+ can request a single location fix
 while the app is in the foreground. WinDroid uses the fix to estimate true north. It does not store, display, log or send coordinates
 to the Windows guest. The guest sees a generic Wi-Fi name. Android handles Wi-Fi selection.
 
-Motion and environmental sensor sharing is enabled by default on the PLK110 profile. Programs running inside Windows
+Motion and environmental sensor sharing is optional and retains previous defaults on the original test device. Programs running inside Windows
 can retain samples they receive. Switch off Windows sensor access under Phone and connections to revoke it.
 Android's Files app can access the Windows folders through WinDroid's document provider.
 
