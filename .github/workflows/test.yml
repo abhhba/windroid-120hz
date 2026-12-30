@@ -45,5 +45,10 @@ jobs:
         run: |
           python3 scripts/phone_benchmarks.py
           python3 scripts/check_phone.py
+      - name: Check a Windows-style checkout
+        run: |
+          git -c core.autocrlf=true checkout-index --all --prefix="$RUNNER_TEMP/phone-crlf/"
+          python3 "$RUNNER_TEMP/phone-crlf/scripts/check_phone.py"
+          python3 "$RUNNER_TEMP/phone-crlf/scripts/phone_benchmarks.py"
       - name: Nothing that must not be here
         run: scripts/check_tree.py

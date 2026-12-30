@@ -7,6 +7,17 @@ gradlew text eol=lf
 *.bin binary
 *.gz binary
 
+# Hashes cover the exact bytes in the Android overlay, including XML.
+app/overlay/** -text
+
+# CodeView includes source checksums in the reproducible Device+ build.
+apps/common/*.hpp text eol=lf
+phone/hub/*.cpp text eol=lf
+phone/hub/*.xaml text eol=lf
+phone/hub/*.json text eol=lf
+kernel/driver/wifi/*.c text eol=lf
+kernel/driver/wifi/*.h text eol=lf
+
 # Other people's code: not counted as ours on GitHub.
 kernel/third_party/** linguist-vendored
 crates/w10m-pack/zlib/** linguist-vendored
