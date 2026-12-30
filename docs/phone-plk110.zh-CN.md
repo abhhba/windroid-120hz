@@ -1,5 +1,9 @@
 # WinDroid Mobile 使用与实测
 
+[从源码构建公开版](build-120hz.zh-CN.md) · [项目首页](../README.zh-CN.md)
+
+> 下文记录真机版和早期构建途径。当前标准 Gradle 构建无需参考系统盘，也无需上游 APK。
+
 **一加 15（PLK110） · 0.7.8-phone.7 · 适用镜像 v0.7.6**
 
 适配对象为 Android 16、ColorOS、1272 × 2772、560 dpi、三键导航的 PLK110。Windows 10 Mobile 在 WinDroid 应用里运行。保留 Android 作为宿主，无需刷机或 root。包名为 `run.w10m.app.phone`。
@@ -77,9 +81,9 @@
 - **传感器**。根据[微软传感器驱动模型](https://learn.microsoft.com/en-us/windows-hardware/drivers/sensors/overview-of-converged-sensor-driver-model)、公开 WDK 字段、[方向传感器数据](https://learn.microsoft.com/en-us/windows-hardware/drivers/sensors/device-orientation-sensor-data-fields)和[安卓传感器定义](https://source.android.com/docs/core/interaction/sensors/sensor-types)实现。通过本机观察的接口枚举和 I/O 请求确认，当前 Mobile 版本按传感器类型 GUID 打开接口，方向传感器启动前需要一次异步完成，读数也按重叠 I/O 交付。使用公开的 Windows 序列化辅助函数和合成值核对数据格式。每个打开的句柄独立维护间隔与阈值。同类设备按最快需求采集，限制为 20 至 10,000 毫秒。驱动会丢弃过旧或非有限的连续样本。
 - **方向和隐私**。Android 的旋转向量转换为 WXYZ 四元数。该版本缺少磁偏角字段时，原生 Compass 读不到磁方位。按 [HeadingTrueNorth 的缺省规则](https://learn.microsoft.com/en-us/uwp/api/windows.devices.sensors.compassreading.headingtruenorth)在系统传感器中提供零磁偏角。因此第三方应用显示的真北可能与磁北相同。只有 Device+ 表盘在单次定位有效时采用 [GeomagneticField](https://developer.android.com/reference/android/hardware/GeomagneticField) 的临时修正。它通过前台的 [getCurrentLocation](https://developer.android.com/reference/android/location/LocationManager) 请求位置，不注册后台定位。Device+ 的私有 `DevicePlus.live` 仅作通信入口，读数保留在内存，未续期约 2.5 秒后清除。Android 与 PocketNT 之间的消息没有坐标字段。
 
-## 升级与构建
+## 更新与原始真机版构建
 
-**不要卸载或清除数据**，否则会清除私有 Windows 系统盘。覆盖升级前先在应用内正常关机，等待结束，再安装同包名、同签名的 APK。官方包与此包签名和包名不同。本地包关闭了官方 APK 自更新，镜像仍可单独更新。交付包不含完整 Windows 镜像，手机剩余空间较少，避免重复安装或解包。
+**不要卸载或清除数据**，否则会清除私有 Windows 系统盘。覆盖升级前先在应用内正常关机，等待结束，再安装同包名、同签名的 APK。官方包与此包签名和包名不同。本地包关闭了官方 APK 自更新，镜像仍可单独更新。交付包不含完整 Windows 镜像，空间有限时请避免重复安装或解包。
 
 本机用 Windows、Python 3.9.5、JDK 21、Android SDK 36、Build Tools 36.0.0、NDK r28c、CMake 3.31、Ninja 及 Gradle 8.14.3 缓存中的 Kotlin 2.0.21。设置 `ANDROID_HOME`，按需要指定 `ANDROID_NDK_HOME`、`ANDROID_CMAKE_HOME`、`GRADLE_USER_HOME`。保留本机 Android 调试签名文件供后续更新，勿分发密钥。主包采用 release 编译，不可调试，使用本地调试证书签名。
 
@@ -101,4 +105,4 @@ python -X utf8 scripts/check_tree.py
 - 真机可运行 `python scripts/test_phone_kernel.py --serial <USB序列号>`。脚本从本地参考副本中取需要的运行库和 NLS 文件，在手机独立的临时目录执行 displayrate、motionsensor、motionread 三个程序。使用合成传感器输入，结束时移除临时目录，无需安装测试应用。
 - 在真机前台先打开相应 Windows 页面，再运行 `python scripts/measure_phone.py --serial <USB序列号> --scene start --pairs 8 --output work/phone/start.json`。场景名 `start`、`list`、`settings` 分别对应开始屏幕磁贴页、应用列表顶部、Windows 设置主页。脚本检查型号、分辨率、前台应用和 Windows 进程，会在当前页面实际滑动。不要在其他页面运行。
 
-本地改动和测试由 OpenAI Codex 协助完成。仅测试了以上构建途径和指定项目，未执行上游全套 Rust、内核及标准 Gradle 发布回归。项目遵循 [GPLv3](https://github.com/WindySha/WinDroid/blob/6d3cf469dfa3d4a08d39155e03884c5de5085da1/LICENSE)，第三方组件保留各自许可。
+原始真机版的修改和测试由 OpenAI Codex 协助完成。以上实测只覆盖指定构建和场景。项目遵循 [GPLv3](https://github.com/WindySha/WinDroid/blob/6d3cf469dfa3d4a08d39155e03884c5de5085da1/LICENSE)，第三方组件保留各自许可。

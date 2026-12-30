@@ -1,165 +1,48 @@
-<p align="center">
-  <img src="assets/icon.svg" alt="The WinDroid icon: four white tiles on blue" width="96" height="96">
-</p>
+# windroid-120hz
 
-<h1 align="center">WinDroid</h1>
+[简体中文](README.zh-CN.md) · [Phone guide](docs/phone-plk110.md) · [Build](docs/build-120hz.md) · [Upstream WinDroid](https://github.com/WindySha/WinDroid)
 
-<p align="center">
-  Run unmodified Windows 10 Mobile natively on Android, inside an ordinary app.<br>
-  No root. No virtual machine. ARM64 code runs natively.
-</p>
+[![Android](https://github.com/abhhba/windroid-120hz/actions/workflows/apk.yml/badge.svg?branch=main)](https://github.com/abhhba/windroid-120hz/actions/workflows/apk.yml)
+[![Tests](https://github.com/abhhba/windroid-120hz/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/abhhba/windroid-120hz/actions/workflows/test.yml)
+[![GPLv3](https://img.shields.io/badge/license-GPLv3-285C86)](LICENSE)
 
-<p align="center">
-  <b>English</b> ·
-  <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="docs/building.md">Build</a> ·
-  <a href="KNOWN-ISSUES.md">Known issues</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
-</p>
+An independent edition of WinDroid for the **OnePlus 15 (PLK110)**. It runs Windows 10 Mobile inside an Android app. Choose 60, 90 or 120 Hz in Settings. The Android display request, Windows display mode and PocketNT scanout clock use the same rate. No root or firmware changes are needed.
 
----
+The 120 Hz profile was measured on one PLK110 with Android 16, ColorOS and an Adreno 840. It is enabled only for that model and the `run.w10m.app.phone` package. Other devices keep the 60 Hz guest default. First setup always uses 60 Hz.
 
-WinDroid starts the ARM64 edition of Windows 10 Mobile (build 10.0.15254) on an Android phone: from the first service to
-Start, Settings and apps. Microsoft's programs run unchanged and directly on the phone's processor. What is replaced is the
-part below them: a user-mode NT kernel, derived from [PocketNT](https://github.com/everettjf/PocketNT), answers their system
-calls from inside the app's sandbox.
+## What ran at 120 Hz?
 
-> **Work in progress, for study.** Expect rough edges. On first launch, WinDroid downloads the Windows 10 Mobile image
-> (`windows.w10p`) automatically. You can also build and import your own: see [The Windows image](docs/windows-image.md).
->
-> **Thanks to [PocketNT](https://github.com/everettjf/PocketNT) by Everett.** WinDroid's kernel is a modified version of it.
-> Without PocketNT there would be no WinDroid.
+![Presented FPS during swipes on the PLK110. The phone.7 build averaged 120.0 in Start, 120.3 in the app list and 119.8 in Settings.](phone/benchmarks/fps.svg)
 
-## Demo
+| Swipe on the phone.7 build | Mean FPS | P95 frame time | Intervals |
+|---|---:|---:|---:|
+| Start ↔ app list | 120.0 | 8.32 ms | 1,226 |
+| Scrolling the app list | 120.3 | 8.31 ms | 1,230 |
+| Scrolling Windows Settings | 119.8 | 8.32 ms | 1,225 |
 
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=oISihAvO2KA">
-    <img src="assets/demo.jpg" alt="Video: Windows 10 Mobile starts inside an Android app, then Start, Settings and apps" width="600">
-  </a>
-</p>
+These are actual presentation intervals from Android SurfaceFlinger during swipes at 1272 × 2596. The panel returned to 60 Hz at rest. Short windows can measure just above 120 FPS. The two earlier builds used a different sampling window. These tests cover the three scenes above, with no prediction for other phones, third-party apps or battery life.
 
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=oISihAvO2KA">Watch the video on YouTube</a> · recorded on an Android 16 virtual machine
-</p>
+Recompute the [published data](phone/benchmarks/intervals-ms.json) with `python scripts/phone_benchmarks.py` using Python 3.9+ and no phone. See the [measurements and limitations](docs/phone-plk110.md) for the method.
 
-| Start | All apps | Settings |
-| --- | --- | --- |
-| <img src="assets/start.jpg" alt="Start with its tiles" width="240"> | <img src="assets/apps.jpg" alt="The list of all apps" width="240"> | <img src="assets/settings.jpg" alt="Windows' Settings" width="240"> |
+## Build and use
 
-| File Explorer | Photos+ | Calculator+ |
-| --- | --- | --- |
-| <img src="assets/explorer.jpg" alt="File Explorer" width="240"> | <img src="assets/photos.jpg" alt="The photo app of this project" width="240"> | <img src="assets/calculator.jpg" alt="The calculator of this project" width="240"> |
+1. Follow the [build guide](docs/build-120hz.md) for Linux, macOS or Windows. A regular source build needs no Windows files. It packages the open-source Device+ app and WLAN driver from the checked-in overlay. Windows system files and private signing keys are excluded.
+2. Use the resulting APK on your own ARM64 phone. Running Windows requires a separate compatible image. The app uses the upstream `v0.7.6` image channel. Complete Windows setup yourself.
+3. Open the gear → **System → Refresh rate**. Choose a rate, save your work and restart Windows. Android may lower its rate because of thermal or power limits. The app does not change the global refresh cap.
 
-## What works
+**Keep your signing key.** An existing installation requires the same identity to update. Uninstalling or clearing storage removes its private Windows drive. The original WinDroid app has a separate package and drive. This repository publishes source. No universal upgrade APK is supplied.
 
-| Area | State |
-| --- | --- |
-| **System** | Services, accounts, `lsass`, COM and RPC, the setup wizard, Microsoft's own shell with Start, the app list, the task switcher and the touch keyboard, in English and Simplified Chinese |
-| **Built-in & Store apps** | Most preinstalled Windows and Microsoft Store apps open and run natively: Settings, File Explorer, Storage, Cortana, Alarms & Clock, Calculator, Photos, Word, Excel, PowerPoint, OneNote, Outlook Mail & Calendar, Groove Music, Movies & TV, Maps, Messaging, People, Phone (virtual no-SIM line), Voice Recorder, Wallet, Xbox, View 3D Preview, Tips, Skype, Weather, News, Money, Store and more. Preinstalled stub apps are automatically upgraded to their full offline bundles on first setup |
-| **Apps of this project** | Calculator+, Photos+, Notes+, Clock+, Camera+ and Browser+: lightweight native ARM64 companion apps in [`apps/`](apps) |
-| **Your own apps** | Packages (`.appx`) for ARM64 and ARM32, installed in File Explorer after turning on Windows' developer mode |
-| **ARM32 programs** | Run with instruction translation ([dynarmic](kernel/third_party/dynarmic)), the only case where code is translated |
-| **Graphics** | Microsoft's compositor and Direct3D on its software renderer (WARP); Start can be drawn by the phone's GPU through Vulkan, off by default |
-| **Phone** | Touch, keys, network, sound, camera, battery, time zone; the folders of Windows appear in Android's Files app |
-| **Image & updates** | The image is downloaded automatically, or imported from a local `.w10p` file; updates keep files and settings |
-| **Life cycle** | Runs on in the background, shuts down cleanly from its notification |
+## Phone features
 
-**What does not work:** retired Microsoft online services for Windows 10 Mobile (Microsoft account sign-in, downloading new apps from
-Microsoft Store, OneDrive sync and other features that depend on shut-down servers). Telephony, SMS, Bluetooth and NFC are not
-goals. [KNOWN-ISSUES.md](KNOWN-ISSUES.md) has the whole list.
+- **Display and touch.** The default 1272 × 2596 panel clears the 176 px top corners. A native 1272 × 2772 mode fills the screen and can hide content under the camera. Swipe inward from the left for Back or from the right for Start.
+- **Power and pinning.** Watch the frames Windows sends on startup and shutdown. Restart from System. Android screen pinning is available under **Phone and connections** with manual unpinning.
+- **Device+ in Windows.** Inspect network status, switch networks using Android's panel, and read motion and environmental sensors. On this phone profile Windows sensor access starts enabled and can be disabled. Hardware listeners pause when the app loses focus.
+- **Location.** A foreground, one-time request can estimate true north. Device+ can show accuracy and age. Latitude and longitude are never displayed, saved or passed to Windows. Windows apps do not get a global GPS provider.
 
-## How it works
+## Code and provenance
 
-Windows 10 Mobile and Android phones share the arm64 architecture, so only the kernel has to be replaced.
+Follow the rate from [Settings](app/src/main/kotlin/run/w10m/app/SettingsActivity.kt) through [Android’s display request](app/src/main/kotlin/run/w10m/app/MainActivity.kt) and [Windows launch](app/src/main/kotlin/run/w10m/app/Windows.kt) to [PocketNT scanout](kernel/src/win32k/scanout.cpp). The [display test](kernel/tests/src/displayrate.c) compares the Windows mode and GDI's VREFRESH.
 
-```
- Windows' own files, unchanged     services · lsass · svchost · dwm with the shell · Start · apps
- ──────────────────────────────────────────────────────────────────────────────────────────────
- system calls (svc), caught with seccomp
- ──────────────────────────────────────────────────────────────────────────────────────────────
- WinDroid's kernel (C++)           memory · objects · files · registry · ALPC · processes · tokens
-                                   windows and input · DirectComposition · ARM32 translation
- The app (Kotlin, Rust)            unpacking · screen · touch · sound · camera · notification
- ──────────────────────────────────────────────────────────────────────────────────────────────
- Android                           Linux · Vulkan · AAudio · Camera2
-```
+The [measured source snapshot](https://github.com/abhhba/windroid-120hz/commit/452244d97a9f3f9f4d19d91ead1d8742973ffdcb) builds on [WindySha/WinDroid 0.7.8](https://github.com/WindySha/WinDroid/tree/6d3cf469dfa3d4a08d39155e03884c5de5085da1). This repository retains upstream history and includes the [upstream Windows build fix](https://github.com/WindySha/WinDroid/commit/612036407dbafe4a50af412c813eb4bd60a4fb6e). The [iDroid panel](https://github.com/tiann/iDroid/tree/0aeaf78132070154a90404559d60b801a3abaa22/app/src/dev/idroid/panel) informed touch, sensor and connectivity design. OpenAI Codex assisted with implementation, testing and documentation.
 
-- **Real processes.** Every Windows process is a Linux process in the app's sandbox. State of the kernel that they share lives in
-  shared memory.
-- **System calls.** Each `svc` in Windows code raises a signal, and the kernel answers it in the same process. The call numbers are
-  read from Windows' own DLLs.
-- **Microsoft's shell.** The status bar, the navigation bar and Start belong to `dwm.exe` in this Windows, so that runs as it is.
-- **Devices.** Screen, touch, speaker, camera and battery of the phone are described to Windows as its own devices.
-
-[docs/architecture.md](docs/architecture.md) goes through the parts. The reasons and the research behind it are in
-[docs/DESIGN.md](docs/DESIGN.md) and [docs/research](docs/research).
-
-## Requirements
-
-| | |
-| --- | --- |
-| **Phone** | arm64, Android 12 or later |
-| **Memory pages** | 4 KB. Phones with pages of 16 KB cannot run Windows; the app says so when it starts |
-| **Free storage** | about 4–5 GB: Windows takes ~2.6 GB unpacked, plus ~0.65 GB for `windows.w10p` while downloading and unpacking |
-| **A setting of Android** | *Disable child process restrictions* in the developer options. The app leads there, and can do without it, with fewer apps open |
-| **Windows image** | Windows 10 Mobile 10.0.15254 ARM64 (`windows.w10p`): downloaded automatically by the app, or built and imported by yourself ([how it is made](docs/windows-image.md)) |
-
-## Getting started
-
-1. Download and install the APK from [Releases](../../releases) (or build it yourself: [docs/building.md](docs/building.md), or
-   grab a CI build from the [APK workflow](../../actions/workflows/apk.yml)).
-2. Open WinDroid and follow the guide for Android's child process limit (recommended so more apps can stay open at once).
-3. Tap **Download**, and WinDroid downloads the image automatically, or choose a local `windows.w10p` that you built yourself
-   ([docs/windows-image.md](docs/windows-image.md)).
-4. Windows starts and sets itself up in one to three minutes. Its first pages ask for language, region and Microsoft's licence
-   terms; once initial setup finishes, `W10MApps` automatically installs the project's companion apps and upgrades preinstalled
-   Store stub apps to their full bundles.
-
-Swipe and tap as on any phone. Back, Start and Search are at the bottom of the screen; a long press on Back shows the open apps.
-*Turn off* in Android's notification shuts Windows down.
-
-## Safety
-
-Windows 10 Mobile has had no security updates for years. Its programs have the rights of the app and nothing more, but inside
-Windows its own boundaries are only partly enforced. Do not use it for accounts, passwords or pages that you do not trust.
-See [SECURITY.md](SECURITY.md).
-
-## Repository
-
-| Folder | What | Language |
-| --- | --- | --- |
-| [`kernel/`](kernel) | the user-mode NT kernel, its drivers for graphics, sound, camera and Wi-Fi, and their tests | C++, C |
-| [`app/`](app) | the Android app | Kotlin |
-| [`crates/`](crates) | `w10m-image` puts a drive together, `w10m-pack` packs and unpacks it, and the native parts of screen, sound and camera | Rust |
-| [`apps/`](apps) | the programs of this project that run inside Windows | C++ |
-| [`provision/`](provision) | tools that record a first start | C, shell |
-| [`scripts/`](scripts) | image build and release publishing, signing, checks | shell |
-
-## Documentation
-
-- [Building](docs/building.md): the kernel, the app, signing, GitHub Actions
-- [The Windows image](docs/windows-image.md): what is needed, and how the pack is made
-- [Architecture](docs/architecture.md): how the parts work together
-- [Known issues](KNOWN-ISSUES.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
-- [Design](docs/DESIGN.md) and [research notes](docs/research), in English and in Chinese (`*.zh-CN.md`)
-
-## Thanks
-
-- [PocketNT](https://github.com/everettjf/PocketNT) by Everett: `kernel/` is a modified version of it. Without it there would be no
-  WinDroid.
-- [iDroid](https://github.com/tiann/iDroid), which runs iOS on Android the same way, for the idea and for how the project is set up.
-- [dynarmic](https://github.com/Vita3K/dynarmic) and the libraries it uses, for ARM32 code; [zlib](https://zlib.net) and
-  [liblzma](https://tukaani.org/xz/), for the packs. [THIRD-PARTY.md](THIRD-PARTY.md) has their licences.
-
-## Legal
-
-This repository and the APK contain no code and no files of Microsoft. Windows is Microsoft's software under Microsoft's licence:
-having the right to use the files, and complying with that licence, is up to you.
-
-WinDroid is an independent project, not affiliated with or endorsed by Microsoft or Google. Windows is a trademark of Microsoft
-Corporation, Android of Google LLC.
-
-## License
-
-[GNU General Public License, version 3](LICENSE), as PocketNT, from which the kernel derives. What you distribute that is built on
-WinDroid has to be under the same licence, with its source. Third-party code keeps its own licence ([THIRD-PARTY.md](THIRD-PARTY.md)).
+[GPLv3](LICENSE) · [Third-party notices](THIRD-PARTY.md) · [Architecture](docs/architecture.md) · [Known issues](KNOWN-ISSUES.md) · [Contributing](CONTRIBUTING.md)

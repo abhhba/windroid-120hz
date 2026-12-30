@@ -1,5 +1,9 @@
 # WinDroid Mobile on PLK110
 
+[Build from a fresh checkout](build-120hz.md) · [Project home](../README.md)
+
+> These are field notes for the original phone build. The current Gradle build needs neither a Windows reference drive nor a previous APK.
+
 **OnePlus 15 (PLK110) · 0.7.8-phone.7 · Image v0.7.6**
 
 This local build targets a PLK110 running Android 16 and ColorOS at 1272 × 2772 and 560 dpi with three-button navigation. Windows 10 Mobile runs inside WinDroid. Android remains the host. No root access or firmware change is required. The package name is `run.w10m.app.phone`.
@@ -77,7 +81,7 @@ The 4,974,605-byte APK has SHA-256 `8a67957115d3b8ea224ce8dc0e84d3817e3b415bee10
 - **Sensors.** Implementation references include the [converged sensor driver model](https://learn.microsoft.com/en-us/windows-hardware/drivers/sensors/overview-of-converged-sensor-driver-model), public WDK fields, [orientation data fields](https://learn.microsoft.com/en-us/windows-hardware/drivers/sensors/device-orientation-sensor-data-fields) and [Android sensor types](https://source.android.com/docs/core/interaction/sensors/sensor-types). Enumeration and I/O observed on this Mobile build established that sensors open by sensor type GUID. Orientation needs an asynchronous completion before start. Reads complete through overlapped I/O. Public Windows serialization helpers and synthetic values were used to verify the collection encoding. Each open handle has its own reporting interval and thresholds. An active sensor runs at the fastest requested interval, bounded to 20–10,000 ms. The driver drops stale continuous readings and non-finite values.
 - **Heading and privacy.** Android rotation vectors become WXYZ quaternions. On this Mobile edition the Compass API failed to return a magnetic reading without the declination field. The system sensor supplies zero declination following the [documented HeadingTrueNorth fallback](https://learn.microsoft.com/en-us/uwp/api/windows.devices.sensors.compassreading.headingtruenorth). Other Windows apps may therefore show magnetic heading as true north. Only the Device+ dial receives a temporary correction computed with [GeomagneticField](https://developer.android.com/reference/android/hardware/GeomagneticField) during a valid fix. The foreground request uses [getCurrentLocation](https://developer.android.com/reference/android/location/LocationManager) without a background location subscription. The private `DevicePlus.live` file serves as a communication endpoint. The snapshot resides in memory and clears after about 2.5 seconds without a renewal. No coordinate field exists in the Android–PocketNT protocol.
 
-## Updating and building
+## Updates and the original phone build
 
 **Keep the installed app and its data.** Uninstalling or clearing storage erases the private Windows drive. Shut down Windows normally, wait for it to finish and install an APK with the same package name and signing identity over the existing build. Upstream releases use a different package and signature. This build disables upstream APK self-updates while retaining independent image updates. The APK contains no full Windows image. With little storage left on the device, avoid redundant installs and extractions.
 
@@ -101,4 +105,4 @@ python -X utf8 scripts/check_tree.py
 - On this phone, run `python scripts/test_phone_kernel.py --serial <USB_SERIAL>`. It uses selected runtime and NLS files from the local reference copy to run displayrate, motionsensor and motionread in a separate temporary directory. It uses synthetic sensor input and removes the directory after testing. It does not require installing a test app.
 - Open the corresponding Windows view on the phone before running `python scripts/measure_phone.py --serial <USB_SERIAL> --scene start --pairs 8 --output work/phone/start.json`. The scenes `start`, `list` and `settings` correspond to Start tiles, the top of the app list and the Windows Settings landing page. This script checks the model, resolution, foreground activity and Windows process. It sends swipes to the current view. Run it only in the intended scene.
 
-OpenAI Codex assisted with implementation and testing. The checks cover the specified builds and tests. The complete upstream Rust tests, kernel suite and standard Gradle release pipeline were not run. The project is licensed under [GPLv3](https://github.com/WindySha/WinDroid/blob/6d3cf469dfa3d4a08d39155e03884c5de5085da1/LICENSE). Third-party components retain their own licences.
+OpenAI Codex assisted with implementation and testing. These field measurements apply only to the builds and tests identified here. The project is licensed under [GPLv3](https://github.com/WindySha/WinDroid/blob/6d3cf469dfa3d4a08d39155e03884c5de5085da1/LICENSE). Third-party components retain their own licences.
