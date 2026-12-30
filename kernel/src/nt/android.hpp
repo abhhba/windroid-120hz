@@ -8,4 +8,8 @@ namespace pn {
 // read.
 NTSTATUS android_ioctl(u32 code, u64 in, u32 in_len);
 
+bool device_hub();
+NTSTATUS hub_write(u64 in, u32 in_len);
+NTSTATUS hub_read(u64 out, u32 out_len);
+
 }  // namespace pn

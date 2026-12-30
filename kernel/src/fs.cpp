@@ -265,6 +265,10 @@ NTSTATUS resolve_nt_path(const std::u16string& nt_in, ResolvedPath& out) {
             out.device = rest;
             return st::SUCCESS;
         }
+        if (starts_with_i(rest, u"ROOT#PNTMOTION#")) {  // exact device checked by motion_open()
+            out.device = rest;
+            return st::SUCCESS;
+        }
         if (ieq(rest, u"PntRil")) {  // nt/ril.cpp
             out.device = u"PntRil";
             return st::SUCCESS;

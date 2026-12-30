@@ -1,0 +1,8 @@
+{
+  "name": "W10M.Device", "exe": "devicehub", "version": "1.0.11",
+  "title": ["Device+", "设备+"], "about": ["Network, motion and location", "网络、运动与定位"],
+  "product": "0c8bec18-73be-4d39-ab64-b0ffb01c521c",
+  "capabilities": ["internetClient"],
+  "dlls": ["WinHTTP.dll", "MinUser.dll", "gdi32.dll"],
+  "icon": [["box", 28, 10, 44, 80, 5, "line", 5], ["dot", 50, 80, 3], ["line", 13, 49, 34, 49, 5], ["line", 34, 49, 43, 34, 5], ["line", 43, 34, 54, 61, 5], ["line", 54, 61, 63, 49, 5], ["line", 63, 49, 87, 49, 5]]
+}

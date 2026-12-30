@@ -36,11 +36,13 @@ class Link(private val name: String, private var width: Int, private var height:
         /** What Windows wants of the phone's Wi-Fi; see [Wifi.take]. */
         fun onWifi(line: String)
 
+        fun onPhone(from: Link, request: String)
+
         /** Windows' colours: see [Colors]. */
         fun onColors(light: Boolean, accent: Int)
 
         /** The connection has ended. */
-        fun onGone()
+        fun onGone(from: Link)
 
         /** Windows was shut down, or is to start again. */
         fun onEnded(restart: Boolean)
@@ -92,6 +94,37 @@ class Link(private val name: String, private var width: Int, private var height:
     /** Windows shuts down, and says `x 0` at the end of it. */
     fun turnOff() = send("X")
 
+    // Keep at most one pending update per sensor. A slow kernel must not accumulate
+    // stale motion history or put a long queue of sensor events ahead of touch input.
+    private class Update(var text: String)
+    private val updates = mutableMapOf<String, Update>()
+
+    @Synchronized
+    internal fun sample(line: String) {
+        if (line == "H clear" || line == "M clear" || line == "M off") {
+            updates.keys.removeAll { it[0] == line[0] }
+            if (line == "M off") told['M'] = line
+            return send(line)
+        }
+        val target = socket ?: return
+        val key = if (line[0] == 'H') "H" else line.take(3) // M 0 through M 8
+        updates[key]?.let { it.text = line; return }
+        val entry = Update(line)
+        updates[key] = entry
+        try {
+            out.execute {
+                val text = synchronized(this) {
+                    if (updates[key] !== entry) return@execute
+                    updates.remove(key)
+                    entry.text
+                }
+                if (target === socket) runCatching { target.outputStream.write("$text\n".toByteArray()) }
+            }
+        } catch (_: RejectedExecutionException) {
+            updates.remove(key)
+        }
+    }
+
     @Synchronized
     private fun hello() = "z $width $height"
 
@@ -106,21 +139,29 @@ class Link(private val name: String, private var width: Int, private var height:
     }
 
     private fun run() {
+        var reconnect = false
         while (open) {
             val s = LocalSocket(LocalSocket.SOCKET_STREAM)
             try {
                 s.connect(LocalSocketAddress(name, LocalSocketAddress.Namespace.ABSTRACT))
                 // Under the lock: a line told meanwhile is either among these or finds the socket.
                 synchronized(this) {
-                    s.outputStream.write((listOf(hello()) + told.values).joinToString("") { "$it\n" }.toByteArray())
+                    val reset = if (reconnect) listOf("M clear", "H clear") else emptyList()
+                    s.outputStream.write((listOf(hello()) + reset + told.values).joinToString("") { "$it\n" }.toByteArray())
                     socket = s
+                    reconnect = true
                 }
                 read(s)
             } catch (_: IOException) {
                 // The kernel is still starting, or has ended; Session knows which.
             } finally {
-                if (socket != null) listener.onGone()
-                socket = null
+                if (socket != null) {
+                    synchronized(this) {
+                        socket = null
+                        updates.clear()
+                    }
+                    listener.onGone(this)
+                }
                 sound.gone()
                 runCatching { s.close() }
             }
@@ -190,6 +231,10 @@ class Link(private val name: String, private var width: Int, private var height:
             }
             line.startsWith("x ") -> listener.onEnded(line != "x 0")
             line.startsWith("W ") -> listener.onWifi(line)
+            line.startsWith("s W ") -> listener.onWifi(line.drop(2))
+            line == "H ready" -> listener.onPhone(this, "ready")
+            line.startsWith("H sensors ") -> listener.onPhone(this, line.drop(2))
+            line.startsWith("s H ") -> listener.onPhone(this, line.drop(4))
             line.startsWith("t ") -> line.split(" ").let { listener.onColors(it[1] == "1", it[2].toInt() or (0xFF shl 24)) }
             // The rest is for desktop programs: the caret, the clipboard, a list of windows, sound recording.
         }

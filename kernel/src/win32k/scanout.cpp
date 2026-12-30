@@ -1,5 +1,5 @@
 // The display as the graphics kernel offers it to the window manager: one source with one picture, which a present
-// with the flag Flip changes, and a vertical blank 60 times a second.
+// with the flag Flip changes, and a vertical blank at the configured refresh rate.
 //
 // There is no picture to exchange: the frame buffer is the one that the app shows (host.hpp). A flip copies the parts
 // that are new, so that the buffer it came from is free again when the present returns.
@@ -39,10 +39,11 @@ u32* frame_buffer() {
     return reinterpret_cast<u32*>(at + kFrameHeader);
 }
 
-// The refreshes of the display are counted by the performance counter: 60 a second, number n at time_of(n).
-constexpr u64 kSecond = 10'000'000, kRate = 60;
-u32 refresh_at(u64 t) { return static_cast<u32>(t * kRate / kSecond); }
-u64 time_of(u64 n) { return (n * kSecond + kRate - 1) / kRate; }
+// Refresh n occurs at time_of(n). Round absolute deadlines up so 90 and 120 Hz never drift.
+constexpr u64 kSecond = 10'000'000;
+u64 ticks(u64 t) { return t * g_config.refresh_hz / kSecond; }
+u32 refresh_at(u64 t) { return static_cast<u32>(ticks(t)); }
+u64 time_of(u64 n) { return (n * kSecond + g_config.refresh_hz - 1) / g_config.refresh_hz; }
 
 // The vertical blank as an event of this process. The window manager says with SetSyncRefreshCountWaitTarget for which
 // refresh it waits, and is woken at that one. Until it does so for the first time there is an event for each.
@@ -87,7 +88,7 @@ struct Clock {
                 lk.lock();
                 continue;
             }
-            u64 at = time_of(now * kRate / kSecond + (wanted - refresh));
+            u64 at = time_of(ticks(now) + (wanted - refresh));
             bool changed = cv.wait_for(lk, std::chrono::nanoseconds((at - now) * 100)) == std::cv_status::no_timeout;
             if (targets || changed) continue;
             lk.unlock();
@@ -181,7 +182,7 @@ bool flip(const u8* pixels, u32 pitch, i32 w, i32 h, const std::vector<Rect>& pa
     std::lock_guard lk(c.mu);
     u64 now = interrupt_time_100ns();
     c.go_on(refresh_at(now));
-    c.coming.push_back({count, refresh_at(now) + 1, time_of(now * kRate / kSecond + 1)});
+    c.coming.push_back({count, refresh_at(now) + 1, time_of(ticks(now) + 1)});
     return true;
 }
 
@@ -197,7 +198,7 @@ void flip_statistics(u64 at) {
     *gp<u32>(at + 0xC) = c.shown.refresh;
     *gp<u64>(at + 0x10) = c.shown.time;
     *gp<u32>(at + 0x18) = refresh;
-    *gp<u64>(at + 0x20) = time_of(now * kRate / kSecond);
+    *gp<u64>(at + 0x20) = time_of(ticks(now));
     *gp<u32>(at + 0x28) = 0;
 }
 
@@ -214,7 +215,7 @@ NTSYS(NtGdiDdDDIWaitForVerticalBlankEvent) {
     const u64 p = c.arg(0);
     if (!p || !is_adapter(*gp<u32>(p))) return st::INVALID_PARAMETER;
     const u64 now = interrupt_time_100ns();
-    std::this_thread::sleep_for(std::chrono::nanoseconds((time_of(now * kRate / kSecond + 1) - now) * 100));
+    std::this_thread::sleep_for(std::chrono::nanoseconds((time_of(ticks(now) + 1) - now) * 100));
     return st::SUCCESS;
 }
 // D3DKMT_SETSYNCREFRESHCOUNTWAITTARGET {hAdapter, hDevice, source, refresh}
@@ -282,7 +283,7 @@ NTSYS(NtGdiDdDDIGetDisplayModeList) {
         return st::BUFFER_TOO_SMALL;
     }
     u32* m = gp<u32>(list);
-    const u32 mode[11] = {u32(screen_w()), u32(screen_h()), kA8R8G8B8, u32(kRate), u32(kRate), 1, kProgressive, kIdentity, 0,
+    const u32 mode[11] = {u32(screen_w()), u32(screen_h()), kA8R8G8B8, g_config.refresh_hz, g_config.refresh_hz, 1, kProgressive, kIdentity, 0,
                           kValidatedAgainstMonitor, 0};
     std::copy(mode, mode + 11, m);
     count = kModes;

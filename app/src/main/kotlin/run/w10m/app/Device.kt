@@ -22,7 +22,8 @@ import java.util.TimeZone
  * addresses itself; change is another number whenever they may be others.
  * `Z zone`: the time zone, as Europe/Berlin. The same line again after the clock was set.
  */
-class Device(private val context: Context, private val main: Handler, private val tell: (String) -> Unit) {
+class Device(private val context: Context, private val main: Handler, private val tell: (String) -> Unit,
+             private val status: (Int) -> Unit = {}) {
     private val network = context.getSystemService(ConnectivityManager::class.java)
     private var battery = ""
 
@@ -37,6 +38,8 @@ class Device(private val context: Context, private val main: Handler, private va
         private var now: Network? = null
         private var can: NetworkCapabilities? = null
         private var name = "-"
+        private var blocked = false
+        private var privateDns = false
         private var change = 0
         private var said = ""
         val internet = Internet(main, ::say)
@@ -44,24 +47,41 @@ class Device(private val context: Context, private val main: Handler, private va
         override fun onAvailable(network: Network) {
             now = network
             can = null
+            blocked = false
+            privateDns = false
             name = "-"
+            change++
             internet.doubt(null)
         }
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             if (network != now) return
             can = capabilities
+            validate()
+        }
+
+        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+            if (network != now || this.blocked == blocked) return
+            this.blocked = blocked
+            change++
+            validate()
+        }
+
+        private fun validate() {
+            val capabilities = can ?: return
             // Of a page to sign in Android is sure.
-            val doubt = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            val doubt = !blocked && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
-                !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
-            internet.doubt(network.takeIf { doubt })
+                !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) &&
+                !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            internet.doubt(now.takeIf { doubt })
             say()
         }
 
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
             if (network != now) return
             name = properties.interfaceName ?: "-"
+            privateDns = properties.isPrivateDnsActive
             change++
             internet.again()
             say()
@@ -74,26 +94,31 @@ class Device(private val context: Context, private val main: Handler, private va
         fun none() {
             now = null
             can = null
+            blocked = false
+            privateDns = false
             name = "-"
             change++
             internet.doubt(null)
             say()
         }
 
-        private fun line(c: NetworkCapabilities): String {
-            val kind = when {
-                c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
-                c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cell"
-                c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "eth"
-                else -> "other"
-            }
-            return "$kind ${bit(!c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))} ${bit(c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) || internet.found)}"
-        }
-
         private fun say() {
             // Between a network and what it can do there is a moment; the next call comes at once.
             if (now != null && can == null) return
-            val line = "N ${can?.let(::line) ?: "none 0 0"} $name $change"
+            val c = can
+            val flags = networkFlags(c, blocked, privateDns, internet.found)
+            status(flags)
+            val kind = when {
+                blocked || c == null -> "none"
+                // Android can report both the VPN and its physical transport. Describe
+                // the radio to Windows but retain the default link interface (including
+                // a tunnel) for traffic. DNS and sockets continue to use Android policy.
+                flags and 7 == 1 -> "wifi"
+                flags and 7 == 2 -> "cell"
+                flags and 7 == 3 -> "eth"
+                else -> "other"
+            }
+            val line = "N $kind ${bit(flags and 32 != 0)} ${bit(flags and 16 != 0)} $name $change"
             if (line != said) tell(line)
             said = line
         }
@@ -113,6 +138,7 @@ class Device(private val context: Context, private val main: Handler, private va
     fun stop() {
         context.unregisterReceiver(broadcasts)
         network.unregisterNetworkCallback(networks)
+        networks.internet.seen(false)
         networks.internet.doubt(null)
     }
 
@@ -138,4 +164,29 @@ class Device(private val context: Context, private val main: Handler, private va
     }
 
     private fun bit(yes: Boolean) = if (yes) 1 else 0
+
+    internal companion object {
+        fun networkFlags(c: NetworkCapabilities?, blocked: Boolean, privateDns: Boolean, fallback: Boolean): Int {
+            if (c == null) return 0
+            return classify(c::hasTransport, c::hasCapability, blocked, privateDns, fallback)
+        }
+
+        internal fun classify(transport: (Int) -> Boolean, capability: (Int) -> Boolean,
+                              blocked: Boolean, privateDns: Boolean, fallback: Boolean): Int {
+            var flags = when {
+                transport(NetworkCapabilities.TRANSPORT_WIFI) -> 1
+                transport(NetworkCapabilities.TRANSPORT_CELLULAR) -> 2
+                transport(NetworkCapabilities.TRANSPORT_ETHERNET) -> 3
+                else -> 4
+            }
+            if (transport(NetworkCapabilities.TRANSPORT_VPN)) flags = flags or 8
+            val portal = capability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
+            if (!blocked && !portal && (capability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) || fallback)) flags = flags or 16
+            if (!capability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) flags = flags or 32
+            if (blocked) flags = flags or 64
+            if (portal) flags = flags or 128
+            if (privateDns) flags = flags or 256
+            return flags
+        }
+    }
 }

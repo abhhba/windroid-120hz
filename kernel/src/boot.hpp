@@ -17,6 +17,7 @@ struct BootConfig {
     u32 build = 0;  // of the installed Windows, from its ntdll.dll
     u32 cpus = 1;
     i32 screen_w = 1280, screen_h = 800;  // the display win32k draws on
+    u32 refresh_hz = 60;  // fixed for the life of this Windows session
     // --boot: the phone starts as it does by itself. wininit.exe runs, the registry's own list of services counts, and
     // nobody waits for services on a program's behalf.
     bool phone_boot = false;

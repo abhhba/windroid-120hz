@@ -54,6 +54,7 @@
 #include "../log.hpp"
 #include "../nls.hpp"
 #include "../nt/camera.hpp"
+#include "../nt/motion.hpp"
 #include "../nt/devices.hpp"
 #include "../nt/sound.hpp"
 #include "../nt/trace.hpp"
@@ -133,6 +134,8 @@ struct Client {
     std::string pending;     // an icon asked for
     CameraTold camera;
     u64 colors = 0;          // as it was told
+    bool saw_start = false;
+    u32 motion_seen = 0;
     int sound = -1;          // whether something plays, as it was told; -1: it does not have the memory for sound yet
     std::atomic<int> louder = 0;  // presses of "volume up" that Windows can do nothing with
     // Only the composing thread uses these.
@@ -467,6 +470,12 @@ void tell_camera(Client& c) {
 
 // Light or dark, and the accent colour (nt/colors.hpp).
 void tell_colors(Client& c) {
+    std::string request;
+    if (motion_demand(c.motion_seen, request)) say(c, request);
+    if (!c.saw_start && phone().start_drawn) {
+        say(c, "H ready");
+        c.saw_start = true;
+    }
     const u64 now = display().colors;
     if (std::exchange(c.colors, now) != now) say(c, numbers('t', {static_cast<i32>(now >> 24 & 1), static_cast<i32>(now & 0xFFFFFF)}));
 }
@@ -986,6 +995,7 @@ void host_main(int liveness, int liveness_write, int w, int h, const std::string
     trace_host_init();
     camera_host_init();
     devices::host_init();
+    motion_host_init();
     sound_host_init();
     watch_deaths();
     g_w = w;

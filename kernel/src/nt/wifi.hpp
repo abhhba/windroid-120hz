@@ -17,6 +17,7 @@ NTSTATUS wifi_read(Call& c, const std::shared_ptr<File>& f, u64 buf, u32 len);
 // network, and programs would think that they are offline. The session's first program finds that out for all, once it
 // has the registry (wifi_init).
 bool has_wifi_adapter();
+bool wifi_joined();
 void wifi_init();
 
 // For the session's host: the line W (phone.hpp). The caller has the user lock.

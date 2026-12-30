@@ -48,15 +48,21 @@ class Wifi(private val context: Context) {
     private var network: Network? = null
     private var used: Net? = null
     private var networks: ConnectivityManager.NetworkCallback? = null
+    private val privateWifi = context.packageName.startsWith("run.w10m.app.phone")
+    private var visible = false
+    private var lastScan = -30000L
 
-    private inner class Networks : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+    private inner class Networks : ConnectivityManager.NetworkCallback(
+        if (privateWifi) 0 else ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO
+    ) {
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             if (networks !== this) return
             val info = capabilities.transportInfo as? WifiInfo ?: return
             // While nobody sees the app, Android leaves out the name again, of a network that is still the same.
             val before = used?.name.takeIf { network == this@Wifi.network }
             this@Wifi.network = network
-            used = Net(name(info) ?: before ?: NAMELESS, security(info), if (info.rssi > -127) info.rssi else -60, info.frequency)
+            used = Net(if (privateWifi) NAMELESS else name(info) ?: before ?: NAMELESS,
+                security(info), if (info.rssi > -127) info.rssi else -60, info.frequency)
             say()
         }
 
@@ -81,8 +87,10 @@ class Wifi(private val context: Context) {
         this.tell = tell
         last = ""
         val filter = IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION)
-        filter.addAction(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
-        filter.addAction(LocationManager.MODE_CHANGED_ACTION)
+        if (!privateWifi) {
+            filter.addAction(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+            filter.addAction(LocationManager.MODE_CHANGED_ACTION)
+        }
         context.registerReceiver(broadcasts, filter, null, main)
         listen()
         say()
@@ -101,6 +109,7 @@ class Wifi(private val context: Context) {
 
     /** Whether the screen of Windows is to be seen. Only then does Android tell names. */
     fun seen(yes: Boolean) {
+        visible = yes
         if (yes && tell != null && used?.name == NAMELESS && allowed()) listen()
     }
 
@@ -119,11 +128,17 @@ class Wifi(private val context: Context) {
     }
 
     private fun look() {
-        if (tell == null) return
+        // The PLK110 uses Android's native network picker. Never export the list of
+        // access points, even after a one-time grant for the unrelated location feature.
+        if (tell == null || !visible || privateWifi) return
         if (allowed()) {
             // Android allows four in two minutes. The list that it has is there in any case.
-            @Suppress("DEPRECATION")
-            runCatching { wifi.startScan() }
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastScan >= 30000) {
+                lastScan = now
+                @Suppress("DEPRECATION")
+                runCatching { wifi.startScan() }
+            }
             say()
         } else if (!refused && !asking) {
             asking = true
@@ -131,7 +146,8 @@ class Wifi(private val context: Context) {
         }
     }
 
-    private fun allowed() = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    private fun allowed() = !privateWifi && visible &&
+        context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     /** Hears of Android's Wi-Fi network from now on, first of the present one. */
     private fun listen() {

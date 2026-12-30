@@ -19,6 +19,8 @@ import java.net.HttpURLConnection
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -52,10 +54,97 @@ class Windows(private val context: Context) {
     enum class FirstStart { AHEAD, BEGUN, DONE }
 
     private val choices = context.getSharedPreferences("choices", Context.MODE_PRIVATE)
+    val onePlusPanel = context.packageName == "run.w10m.app.phone" && android.os.Build.MODEL == "PLK110"
+
+    internal var refreshHz: Int
+        get() = if (onePlusPanel) choices.getInt("refreshHz", 120).takeIf { it in setOf(60, 90, 120) } ?: 60 else 60
+        set(hz) = choices.edit().putInt("refreshHz", hz).apply()
+
+    internal var mobileWifi: Boolean
+        get() = onePlusPanel && choices.getBoolean("mobileWifi", true)
+        set(enabled) = choices.edit().putBoolean("mobileWifi", enabled).apply()
+
+    internal var mobileSensors: Boolean
+        get() = onePlusPanel && choices.getBoolean("mobileSensors", true)
+        set(enabled) = choices.edit().putBoolean("mobileSensors", enabled).apply()
+
+    internal var phoneMode: PhoneLayout.Mode
+        get() {
+            val saved = choices.getString(PhoneLayout.MODE, null)
+            val mode = PhoneLayout.Mode.entries.firstOrNull { it.name == saved }
+            if (onePlusPanel) return mode ?: PhoneLayout.Mode.ROUND
+            return mode?.takeIf { it.panel == PhoneLayout.Panel.STOCK } ?: PhoneLayout.Mode.FIT
+        }
+        set(mode) = choices.edit().putString(PhoneLayout.MODE, mode.name).apply()
+
+    /** The Windows shell selects its resource DLLs by panel name (07-graphics, 13.12).
+     * Provide byte-identical copies under the name of this panel, inside the private drive.
+     * Android on the PLK110 does not permit hard links here. Keep all originals untouched. */
+    internal fun preparePanel(): PhoneLayout.Panel {
+        val panel = phoneMode.panel
+        if (!onePlusPanel || panel == PhoneLayout.Panel.STOCK || firstStart() != FirstStart.DONE) return PhoneLayout.Panel.STOCK
+        // With 1272x2772, a file trace of dwm on the PLK110 showed a lookup for
+        // ShellChromeAssets480x800.DLL. UIX uses this resource name for unfamiliar panels.
+        val label = "480x800"
+        return try {
+            val root = drive.canonicalFile
+            val system = File(root, "Windows/System32")
+            var count = 0
+            var bytes = 0L
+            fun alias(src: File, dst: File) {
+                if (!Files.isRegularFile(src.toPath(), LinkOption.NOFOLLOW_LINKS)) return
+                if (!Files.exists(dst.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                    val tmp = File.createTempFile("panel-", ".tmp", files)
+                    try {
+                        src.inputStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                        Files.move(tmp.toPath(), dst.toPath())
+                    } finally {
+                        tmp.delete()
+                    }
+                }
+                check(Files.isRegularFile(dst.toPath(), LinkOption.NOFOLLOW_LINKS) && dst.length() == src.length())
+                check(sha256Of(dst) { false } == sha256Of(src) { false })
+                bytes += src.length()
+                count++
+            }
+            val dirs = listOf(system, File(root, "Windows/SysArm32")) +
+                File(root, "Programs").listFiles().orEmpty().filter { it.isDirectory }
+            for (dir in dirs) {
+                if (!dir.isDirectory || dir.canonicalFile != dir) continue
+                for (src in dir.listFiles().orEmpty()) {
+                    if (src.name.endsWith("Assets1440x2560.dll") || src.name.endsWith("Res1440x2560.dll")) {
+                        alias(src, File(dir, src.name.replace("1440x2560", label)))
+                    }
+                }
+            }
+            for (path in listOf("Windows/System32/backgrounds", "Windows/System32/lockscreen", "Programs/LockAndWallpaper")) {
+                val dir = File(root, path)
+                val src = File(dir, "1440x2560")
+                val dst = File(dir, label)
+                if (!src.isDirectory || src.canonicalFile != src || !dst.mkdir() && !dst.isDirectory || dst.canonicalFile != dst) continue
+                for (asset in src.listFiles().orEmpty()) alias(asset, File(dst, asset.name))
+            }
+            check(File(system, "ShellChromeAssets$label.dll").isFile)
+            Log.i(Session.TAG, "Panel ${panel.w}x${panel.h}, $count resources ($bytes bytes)")
+            panel
+        } catch (e: Exception) {
+            Log.w(Session.TAG, "Panel resources unavailable, retaining 1440x2560", e)
+            phoneMode = PhoneLayout.Mode.FIT
+            PhoneLayout.Panel.STOCK
+        }
+    }
+
+    var edgeStart: Boolean
+        get() = choices.getBoolean(PhoneLayout.EDGE_START, context.packageName == "run.w10m.app.phone")
+        set(on) = choices.edit().putBoolean(PhoneLayout.EDGE_START, on).apply()
+
+    internal var edgeFeedback: Boolean
+        get() = choices.getBoolean("edgeFeedback", false)
+        set(on) = choices.edit().putBoolean("edgeFeedback", on).apply()
 
     /** Whether Start is drawn by the phone's GPU and not by the processor. Counts from the next start of Windows. */
     var gpu: Boolean
-        get() = choices.getBoolean("gpu", false)
+        get() = choices.getBoolean("gpu", onePlusPanel)
         set(on) = choices.edit().putBoolean("gpu", on).apply()
 
     /** Whether there is a choice: the driver is a file of ours on Windows' drive, and not every image has it. */
@@ -128,6 +217,19 @@ class Windows(private val context: Context) {
 
     val kernelLog = File(context.filesDir, "kernel.log")
     val unpackLog = File(context.filesDir, "unpack.log")
+
+    /** The switch requests a GPU. The kernel logs the actual renderer, also after a fallback. */
+    internal fun startRenderer(): String? = runCatching {
+        val marker = "[start] drawn by "
+        kernelLog.useLines { lines ->
+            val last = lines.lastOrNull { it.contains(marker) }?.substringAfter(marker) ?: return@useLines null
+            when {
+                last.startsWith("WARP") -> context.getString(R.string.phone_warp)
+                last.startsWith("GPU ") -> last.removePrefix("GPU ").take(80)
+                else -> null
+            }
+        }
+    }.getOrNull()
 
     /**
      * Programs to start as well once the kernel's screen is there, one to a line, `program<TAB>argument...`. For development:
@@ -707,7 +809,7 @@ class Windows(private val context: Context) {
     }
 
     /** Boots the phone. The kernel serves its screen on the abstract socket `socket`; see [Link]. */
-    fun startKernel(socket: String, width: Int, height: Int): Process {
+    fun startKernel(socket: String, width: Int, height: Int, hz: Int): Process {
         patchXboxConfig()
         syncOverlay()
         kernelLog.renameTo(File(context.filesDir, "kernel.last.log")) // what a restart was for
@@ -720,9 +822,15 @@ class Windows(private val context: Context) {
         ).directory(context.filesDir).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(kernelLog)).apply {
             environment()["TMPDIR"] = context.cacheDir.path
             environment()["POCKETNT_SCREEN_SIZE"] = "${width}x$height"
+            environment()["POCKETNT_REFRESH_HZ"] = hz.toString()
+            if (mobileWifi && firstStart() == FirstStart.DONE) environment()["POCKETNT_MOBILE_WLAN"] = "1"
             environment()["POCKETNT_LOG_LIMIT"] = "4000000"
             // Said in either case: a kernel that is older than the driver takes it for every program if nothing is said.
-            environment()["POCKETNT_GPU"] = if (gpu && gpuDriver()) "1" else "0"
+            val useGpu = gpu && gpuDriver()
+            environment()["POCKETNT_GPU"] = if (useGpu) "1" else "0"
+            // On PLK110, the bundled pntgpu --probe reports "no such memory" with the
+            // external-FD arena on Adreno 840. The driver's copy path passes its self-test.
+            if (onePlusPanel && useGpu) environment()["POCKETNT_GPU_MEMORY"] = "copy"
             // How many processes Windows may have. The kernel ends suspended apps before it goes over, as Windows does
             // when memory is short.
             environment()["POCKETNT_PROCESSES"] = if (limited) "$PROCESSES" else "0"
@@ -822,7 +930,8 @@ class Windows(private val context: Context) {
                         out.fd.sync()
                     }
                 }
-                if (part.renameTo(to)) {
+                if ((expectedSize < 0L || part.length() == expectedSize) &&
+                    sha256Of(part) { false }.equals(expectedSha, ignoreCase = true) && part.renameTo(to)) {
                     updated++
                 } else {
                     part.delete()

@@ -11,6 +11,8 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cerrno>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -54,6 +56,7 @@ constexpr u32 kMost = 48;
 struct Air {  // of the session; the user lock guards it
     std::atomic<u32> news{0};
     std::atomic<u32> adapter{0};  // 1 Windows gets it, 2 it does not; 0 not known yet
+    std::atomic<i32> joined_by{0};  // WlanSvc host that finished association. Otherwise keep the cable up.
     bool told = false;  // by a line of the app's
     bool on = true;
     u32 count = 0;
@@ -83,7 +86,7 @@ Around around() {
     }
     // Android may use a network without the app being allowed to know which: it gets a name that says nothing.
     if (!r.here())
-        for (const Interface& i : interfaces())
+        for (const Interface& i : interfaces(true))
             if (i.type == 71 && i.up) {
                 Network n;
                 n.here = r.on = true, n.length = 5;
@@ -175,6 +178,16 @@ struct Opened {
     enum { Adapter, Android } what;  // the adapter for WlanSvc, or the file for pntwifi.dll
 };
 struct Radio : Opened {
+    void disconnected() {
+        if (joined.empty()) return;
+        joined.clear();
+        i32 ours = getpid();
+        if (air().joined_by.compare_exchange_strong(ours, 0)) {
+            ++phone().network;
+            phone().changed.notify_all();
+        }
+    }
+    ~Radio() { disconnected(); }
     std::mutex mu;
     std::deque<std::string> messages;
     std::string wanted, joined;  // names; empty: none
@@ -204,7 +217,7 @@ struct Radio : Opened {
     }
     // The port is down: {who, port, why (DOT11_ASSOC_STATUS), 0}
     void left(u32 why) {
-        joined.clear();
+        disconnected();
         message(1, Bytes().raw(bssid, 6).zero(2).put(kPort).put(why).put<u32>(0));
     }
     // How joining went: {.., why not}
@@ -249,6 +262,11 @@ struct Radio : Opened {
             message(0xB, Bytes().raw(who.data(), who.size()).put<u32>(0).put<u32>(0));
         }
         signal(pn::quality(n.dbm));
+        if (air().joined_by.exchange(getpid()) == 0) {
+            ++phone().network;
+            phone().changed.notify_all();
+            PN_INFO("[wifi] Android network joined");
+        }
     }
 };
 Radio& radio(const File& f) { return *std::static_pointer_cast<Radio>(f.state); }
@@ -338,6 +356,11 @@ bool query(Radio& r, u32 code, u32 out_len, Bytes& b) {
 }  // namespace
 
 bool has_wifi_adapter() { return air().adapter == 1; }
+
+bool wifi_joined() {
+    const i32 pid = air().joined_by;
+    return pid > 0 && (kill(pid, 0) == 0 || errno == EPERM);
+}
 
 void wifi_init() {
     if (air().adapter) return;
@@ -500,7 +523,7 @@ NTSTATUS wifi_ioctl(Call& c, const std::shared_ptr<File>& f, u32 code, u64 in, u
             return submit_io(c, f, 0, [out_len](NTSTATUS& s, u64& info, NTSTATUS end) { return s = end, info = out_len, true; });
         }
         case 0x128020:  // reset: from here on nothing is joined
-            r.joined.clear();
+            r.disconnected();
             break;
         case 0x1280F8: {
             const Around a = around();

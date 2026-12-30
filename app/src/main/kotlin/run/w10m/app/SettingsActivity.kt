@@ -2,11 +2,13 @@ package run.w10m.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -28,6 +30,8 @@ import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -42,7 +46,7 @@ import kotlin.math.abs
  */
 class SettingsActivity : Activity() {
     private enum class Page(val title: Int) {
-        LIST(R.string.settings_title), SYSTEM(R.string.settings_system), IMAGE(R.string.settings_section_image),
+        LIST(R.string.settings_title), SYSTEM(R.string.settings_system), PHONE(R.string.phone_device), IMAGE(R.string.settings_section_image),
         UPDATE(R.string.settings_section_update), LOGS(R.string.settings_view_logs)
     }
 
@@ -65,7 +69,15 @@ class SettingsActivity : Activity() {
     private lateinit var systemBusy: Bar
     private lateinit var systemState: TextView
     private lateinit var power: Button
+    private lateinit var restart: Button
+    private lateinit var renderer: TextView
+    private lateinit var rateInfo: TextView
+    private var remainingChecks = 0
+    private val retryRenderer = Runnable { showRenderer(retry = true) }
     private lateinit var graphics: View
+    private lateinit var connection: TextView
+    private lateinit var pin: Button
+    private lateinit var pinStatus: TextView
 
     // Windows' image
     private lateinit var imageState: TextView
@@ -109,7 +121,8 @@ class SettingsActivity : Activity() {
         window.setBackgroundDrawable(ColorDrawable(look.chrome))
 
         pages = mapOf(
-            Page.LIST to listPage(), Page.SYSTEM to systemPage(), Page.IMAGE to imagePage(), Page.UPDATE to updatePage(), Page.LOGS to logsPage(),
+            Page.LIST to listPage(), Page.SYSTEM to systemPage(), Page.PHONE to phonePage(),
+            Page.IMAGE to imagePage(), Page.UPDATE to updatePage(), Page.LOGS to logsPage(),
         )
         val frame = FrameLayout(this).apply { pages.values.forEach { addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) } }
         val foot = foot()
@@ -118,8 +131,9 @@ class SettingsActivity : Activity() {
             addView(foot, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             setOnApplyWindowInsetsListener { _, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                val stable = insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
                 frame.setPadding(bars.left, bars.top, bars.right, 0)
-                foot.setPadding(bars.left + epx(12), 0, bars.right + epx(12), bars.bottom)
+                foot.setPadding(maxOf(stable.left, bars.left) + epx(12), 0, maxOf(stable.right, bars.right) + epx(12), maxOf(stable.bottom, bars.bottom))
                 insets
             }
         })
@@ -151,10 +165,14 @@ class SettingsActivity : Activity() {
         updater.onActivityResumed(this)
         updater.addListener(onUpdate)
         session.watch(onSession)
+        session.hub.onNetworkChanged = ::showPhone
+        showPhone()
         if (page == Page.LOGS) main.post(refreshLog)
     }
 
     override fun onPause() {
+        session.hub.onNetworkChanged = {}
+        main.removeCallbacks(retryRenderer)
         session.unwatch(onSession)
         updater.removeListener(onUpdate)
         updater.settingsInFront = false
@@ -184,6 +202,8 @@ class SettingsActivity : Activity() {
 
     private fun opened() {
         main.removeCallbacks(refreshLog)
+        main.removeCallbacks(retryRenderer)
+        if (page == Page.SYSTEM) showRenderer()
         if (page == Page.LOGS) {
             chooseLog()
             main.postDelayed(refreshLog, 1000)
@@ -267,20 +287,158 @@ class SettingsActivity : Activity() {
                 addView(row, look.full(0))
             }
             entry(R.drawable.ic_system, Page.SYSTEM)
+            if (session.windows.onePlusPanel || packageName.endsWith(".phone.probe")) entry(R.drawable.ic_device, Page.PHONE)
             entry(R.drawable.ic_image, Page.IMAGE)
             entry(R.drawable.ic_update, Page.UPDATE)
             entry(R.drawable.ic_log, Page.LOGS)
         }), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
     }
 
+    private fun phonePage() = page(Page.PHONE) {
+        heading(R.string.phone_pinning, first = true)
+        pinStatus = look.text(13f, look.soft)
+        addView(pinStatus, look.full(10))
+        pin = look.button { togglePinning() }
+        addView(pin, look.own(12))
+        heading(R.string.phone_connection)
+        connection = look.text()
+        addView(connection, look.full(10))
+        addView(look.button(R.string.phone_choose) { PhoneActions.internet(this@SettingsActivity) }, look.own(12))
+        toggle(R.string.phone_wlan, R.string.phone_wlan_about, session.windows.mobileWifi) {
+            session.windows.mobileWifi = it
+        }
+        heading(R.string.phone_sensors)
+        if (session.windows.onePlusPanel) {
+            toggle(R.string.phone_win_sensors, R.string.phone_win_sensors_about, session.windows.mobileSensors) {
+                session.windows.mobileSensors = it
+                if (!it) session.hub.blockSensors()
+            }
+        }
+        addView(look.text().apply {
+            text = getString(R.string.phone_hub, session.hub.sensorCount)
+        }, look.full(10))
+        addView(look.text(13f, look.soft).apply { setText(R.string.phone_privacy) }, look.full(10))
+    }
+
+    private fun showPhone() {
+        if (!::connection.isInitialized || !about.containsKey(Page.PHONE)) return
+        val state = PhoneActions.locked(this)
+        val pinned = state == ActivityManager.LOCK_TASK_MODE_PINNED
+        pin.setText(if (pinned) R.string.phone_unpin else R.string.phone_pin)
+        pin.isEnabled = pinned || state == ActivityManager.LOCK_TASK_MODE_NONE && session.state == Session.State.Running
+        pinStatus.setText(if (pinned) R.string.phone_pinned_about else R.string.phone_pin_about)
+        val status = if (session.state == Session.State.Running) PhoneActions.networkLabel(this, session.hub.network)
+            else getString(R.string.phone_wait)
+        connection.text = status
+        tell(Page.PHONE, if (pinned) getString(R.string.phone_pinned) else status, pinned)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) showPhone()
+    }
+
+    private fun togglePinning() {
+        when (PhoneActions.locked(this)) {
+            ActivityManager.LOCK_TASK_MODE_PINNED -> {
+                try {
+                    stopLockTask()
+                } catch (_: RuntimeException) {
+                    Toast.makeText(this, R.string.phone_pinned_about, Toast.LENGTH_LONG).show()
+                }
+                main.postDelayed({ if (!isDestroyed) showPhone() }, 350)
+            }
+            ActivityManager.LOCK_TASK_MODE_NONE -> {
+                if (session.state != Session.State.Running) return
+                Ask(this, getString(R.string.phone_pin), getString(R.string.phone_pin_confirm), R.string.phone_pin) {
+                    session.pinRequested = true
+                    openWindows()
+                }.show()
+            }
+        }
+    }
+
     private fun systemPage(): View {
         systemBusy = Bar(this, look)
         systemState = look.text()
         power = look.button()
+        restart = look.button(R.string.phone_restart) {
+            Ask(this, getString(R.string.phone_restart_title), getString(R.string.phone_restart_about), R.string.phone_restart) {
+                session.restart()
+                openWindows()
+            }.show()
+        }
+        renderer = look.text(13f, look.soft)
         return page(Page.SYSTEM, systemBusy) {
             heading(R.string.channel, first = true)
             addView(systemState, look.full(12))
-            addView(power, look.own(14))
+            addView(look.row().apply {
+                addView(power)
+                addView(restart, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = epx(12) })
+            }, look.own(14))
+            addView(renderer, look.full(10))
+            heading(R.string.phone_display)
+            val modes = buildList {
+                if (session.windows.onePlusPanel) {
+                    add(PhoneLayout.Mode.ROUND to R.string.phone_round)
+                    add(PhoneLayout.Mode.EDGE to R.string.phone_native)
+                }
+                add(PhoneLayout.Mode.FIT to R.string.phone_fit)
+                add(PhoneLayout.Mode.FULL to R.string.phone_full)
+                add(PhoneLayout.Mode.SAFE to R.string.phone_fill)
+            }
+            val group = RadioGroup(context)
+            val label = look.text()
+            for ((mode, title) in modes) {
+                group.addView(RadioButton(context).apply {
+                    id = View.generateViewId()
+                    tag = mode
+                    setText(title)
+                    typeface = label.typeface
+                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, label.textSize)
+                    setTextColor(look.fore)
+                    buttonTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                        intArrayOf(look.colors.accent, look.soft))
+                    minimumHeight = epx(42)
+                    isChecked = session.windows.phoneMode == mode
+                }, RadioGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            }
+            group.setOnCheckedChangeListener { parent, checked ->
+                val mode = parent.findViewById<RadioButton>(checked)?.tag as? PhoneLayout.Mode
+                if (mode != null) session.windows.phoneMode = mode
+            }
+            addView(group, look.full(6))
+            addView(look.text(13f, look.soft).apply {
+                setText(if (session.windows.onePlusPanel) R.string.phone_native_about else R.string.phone_fill_about)
+            }, look.full(4))
+            toggle(R.string.phone_start, R.string.phone_start_about, session.windows.edgeStart) { session.windows.edgeStart = it }
+            toggle(R.string.phone_edge_feedback, R.string.phone_edge_feedback_about, session.windows.edgeFeedback) {
+                session.windows.edgeFeedback = it
+            }
+            if (session.windows.onePlusPanel) {
+                heading(R.string.phone_refresh)
+                val rates = RadioGroup(context).apply { orientation = LinearLayout.HORIZONTAL }
+                for (hz in listOf(60, 90, 120)) {
+                    rates.addView(RadioButton(context).apply {
+                        id = View.generateViewId()
+                        tag = hz
+                        text = getString(R.string.phone_hz, hz)
+                        setTextColor(look.fore)
+                        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, label.textSize * 0.88f)
+                        buttonTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                            intArrayOf(look.colors.accent, look.soft))
+                        minimumHeight = epx(48)
+                        isChecked = hz == session.windows.refreshHz
+                    }, RadioGroup.LayoutParams(0, WRAP_CONTENT, 1f))
+                }
+                rates.setOnCheckedChangeListener { parent, id ->
+                    (parent.findViewById<RadioButton>(id)?.tag as? Int)?.let { session.windows.refreshHz = it }
+                }
+                addView(rates, look.full(6))
+                rateInfo = look.text(13f, look.soft)
+                addView(rateInfo, look.full(4))
+                addView(look.text(13f, look.soft).apply { setText(R.string.phone_refresh_about) }, look.full(4))
+            }
             graphics = look.column().apply {
                 heading(R.string.settings_graphics)
                 toggle(R.string.gpu, R.string.gpu_about, session.windows.gpu) { session.windows.gpu = it }
@@ -336,10 +494,12 @@ class SettingsActivity : Activity() {
             addView(updateBar, look.full(14))
             addView(updateNotes, look.full(8))
             addView(updateGo, look.own(14))
-            heading(R.string.update_section_settings)
-            toggle(R.string.settings_auto_update, R.string.settings_auto_update_about, updater.autoUpdateEnabled) { on ->
-                updater.autoUpdateEnabled = on
-                if (on) updater.checkIfDue()
+            if (updater.supported) {
+                heading(R.string.update_section_settings)
+                toggle(R.string.settings_auto_update, R.string.settings_auto_update_about, updater.autoUpdateEnabled) { on ->
+                    updater.autoUpdateEnabled = on
+                    if (on) updater.checkIfDue()
+                }
             }
             heading(R.string.update_section_about)
             val version = "${updater.installedVersionName} (${updater.installedVersionCode})${if (BuildConfig.DEBUG) " · debug" else ""}"
@@ -359,7 +519,24 @@ class SettingsActivity : Activity() {
         setTextColor(if (news) look.colors.accent else look.soft)
     }
 
+    private fun showRenderer(retry: Boolean = false) {
+        main.removeCallbacks(retryRenderer)
+        if (!retry) remainingChecks = 5
+        if (!session.windows.onePlusPanel || session.state != Session.State.Running) return
+        val current = session.link ?: return
+        Thread({
+            val driver = session.windows.startRenderer()
+            main.post {
+                if (!isDestroyed && !isFinishing && page == Page.SYSTEM && session.link === current && session.state == Session.State.Running) {
+                    if (driver != null) renderer.text = getString(R.string.phone_renderer, driver)
+                    else if (hasWindowFocus() && remainingChecks-- > 0) main.postDelayed(retryRenderer, 3000)
+                }
+            }
+        }, "start-renderer").start()
+    }
+
     private fun showWindows() {
+        showPhone()
         val s = session.state
         val w = session.windows
         val says = getString(
@@ -373,7 +550,18 @@ class SettingsActivity : Activity() {
                 Session.State.Off, Session.State.Limited -> if (w.lacksPack()) R.string.image_installed_none else R.string.off
             },
         )
-        systemState.text = says
+        val showing = s == Session.State.Running && w.onePlusPanel
+        if (::rateInfo.isInitialized) {
+            rateInfo.showIf(showing && session.lastDisplayHz > 0)
+            rateInfo.text = getString(R.string.phone_refresh_now, session.refreshHz, session.lastDisplayHz)
+        }
+        systemState.text = if (showing) "$says · ${session.panel.w} × ${session.panel.h}" else says
+        restart.showIf(showing && !session.settingUp)
+        renderer.showIf(showing)
+        if (showing) {
+            renderer.setText(R.string.phone_renderer_pending)
+            if (page == Page.SYSTEM) showRenderer()
+        }
         systemBusy.showIf(s == Session.State.Starting || s == Session.State.Closing || s is Session.State.Unpacking)
         tell(Page.SYSTEM, says)
         val off = s == Session.State.Off || s == Session.State.Limited || s is Session.State.Failed || s is Session.State.Choose
@@ -457,6 +645,12 @@ class SettingsActivity : Activity() {
     }
 
     private fun showUpdate(s: AppUpdater.State) {
+        if (!updater.supported) {
+            updateState.setText(R.string.phone_local_build)
+            listOf(updateBar, updateNotes, updateGo).forEach { it.showIf(false) }
+            tell(Page.UPDATE, getString(R.string.settings_version, updater.installedVersionName))
+            return
+        }
         fun size(bytes: Long) = Formatter.formatShortFileSize(this, bytes)
         var update: UpdateManifest? = null
         var done: Float? = null
@@ -533,7 +727,10 @@ class SettingsActivity : Activity() {
 
     private fun askTurnOff() = Ask(
         this, getString(R.string.turn_off_title), getString(if (session.settingUp) R.string.image_ask_setting_up else R.string.settings_turn_off_confirm), R.string.turn_off,
-    ) { session.turnOff() }.show()
+    ) {
+        session.turnOff()
+        openWindows()
+    }.show()
 
     private fun askDownload() {
         val w = session.windows

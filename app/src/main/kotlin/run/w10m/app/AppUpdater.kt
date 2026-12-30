@@ -70,6 +70,9 @@ class AppUpdater private constructor(private val app: Context) {
     val installedVersionName: String get() = packageInfo(0).versionName.orEmpty()
     val installedVersionCode: Long get() = packageInfo(0).longVersionCode
 
+    // A side-by-side app has a different package and key. Never download an incompatible self-update.
+    val supported = app.packageName == "run.w10m.app"
+
     var autoUpdateEnabled: Boolean
         get() = prefs.getBoolean(KEY_AUTO_UPDATE, true)
         set(on) = prefs.edit().putBoolean(KEY_AUTO_UPDATE, on).apply()
@@ -96,7 +99,7 @@ class AppUpdater private constructor(private val app: Context) {
 
     /** Called on Activity creation; runs cold-start restore and 12-hour interval check once per process. */
     fun onAppStart() {
-        if (coldStarted) return
+        if (!supported || coldStarted) return
         coldStarted = true
         restore()
         checkIfDue()

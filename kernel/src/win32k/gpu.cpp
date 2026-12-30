@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "../log.hpp"
+#include "../phone.hpp"
 #include "../spawn.hpp"
 #include "../vm.hpp"
 #include "session.hpp"
@@ -150,7 +151,10 @@ NTSTATUS connect(Escape& e) {
     std::string why;
     if (!l || !l->alive()) l = start(why);
     if (!l) return give_up(why), st::UNSUCCESSFUL;
-    if (is_start()) logf("[start] drawn by GPU %.*s", static_cast<int>(sizeof l->header->name), l->header->name);
+    if (is_start()) {
+        phone().start_drawn = true;
+        logf("[start] drawn by GPU %.*s", static_cast<int>(sizeof l->header->name), l->header->name);
+    }
     g_links[++g_last] = l;
     e.link = g_last;
     e.p = l->base;
@@ -226,6 +230,7 @@ void start_uses_warp(const char* why) {
                       : s.unfit ? s.why
                                 : "the GPU was lost " + std::to_string(s.losses) + " times in this session";
     std::lock_guard lk(mu);
+    phone().start_drawn = true;
     if (std::exchange(said, now) != now) logf("[start] drawn by WARP, because %s", now.c_str());
 }
 

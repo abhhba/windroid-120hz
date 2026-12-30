@@ -1916,6 +1916,65 @@ static void count_triggers(const std::u16string& service) {
     }
 }
 
+// Older Mobile images have WlanSvc but no enabled WLAN service pair. Project the service
+// definitions from profiles/wifi.toml into each process after journal replay. Deliberately
+// leave the hives and journal alone: disabling the feature restores the original service list.
+static void phone_wifi_profile(bool first) {
+    const auto* enabled = std::getenv("POCKETNT_MOBILE_WLAN");
+    if (!enabled || std::strcmp(enabled, "1") || !windows_mobile()) return;
+    if (access(path_on_c(u"\\Windows\\System32\\pntwifi.dll").c_str(), R_OK)) return;
+    std::shared_ptr<RegNode> system, host;
+    if (!nt_success(reg_open(u"\\REGISTRY\\MACHINE\\SYSTEM\\CurrentControlSet", false, system)) ||
+        !nt_success(reg_open(u"\\REGISTRY\\MACHINE\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Svchost", false, host))) return;
+    RegNode* services = reg_child(*system, u"Services");
+    RegNode* control = reg_child(*system, u"Control");
+    RegNode* wlan = services ? reg_child(*services, u"WlanSvc") : nullptr;
+    if (!wlan || !control || reg_child(*services, u"pntwifi")) return;
+    const auto* group = reg_value(*host, u"netsvcs");
+    if (!group || group->type != reg::REG_MULTI_SZ || group->data.size() % 2) return;
+    auto local = [](RegNode& node, const std::u16string& name, u32 type, const void* p, size_t size) {
+        const auto* bytes = static_cast<const u8*>(p);
+        RegValue v{name, type, {bytes, bytes + size}};
+        if (auto* old = const_cast<RegValue*>(reg_value(node, name))) *old = std::move(v);
+        else node.values.push_back(std::move(v));
+    };
+    auto number = [&](RegNode& n, const char16_t* key, u32 x) { local(n, key, reg::REG_DWORD, &x, sizeof x); };
+    auto string = [&](RegNode& n, const char16_t* key, u32 type, const auto& value) { local(n, key, type, value, sizeof value); };
+    auto move_services = [&](const char16_t* key, bool add) {
+        const auto* old = reg_value(*host, key);
+        if (!old || old->type != reg::REG_MULTI_SZ || old->data.size() % 2) return;
+        std::u16string names(old->data.size() / 2, 0), next;
+        std::memcpy(names.data(), old->data.data(), old->data.size());
+        for (size_t pos = 0; pos < names.size() && names[pos];) {
+            const auto end = names.find(u'\0', pos);
+            if (end == std::u16string::npos) break;
+            const auto name = names.substr(pos, end - pos);
+            if (upcase(name) != u"WLANSVC" && upcase(name) != u"PNTWIFI") next += name, next.push_back(0);
+            pos = end + 1;
+        }
+        if (add) next += u"WlanSvc", next.push_back(0), next += u"pntwifi", next.push_back(0);
+        if (next.empty()) next.push_back(0);
+        local(*host, key, reg::REG_MULTI_SZ, next.c_str(), (next.size() + 1) * 2);
+    };
+    move_services(u"LocalSystemNetworkRestricted", false);
+    move_services(u"netsvcs", true);
+    RegNode& driver = ensure(*services, u"pntwifi", true);
+    for (auto* service : {wlan, &driver}) {
+        number(*service, u"Start", 2);
+        string(*service, u"ImagePath", reg::REG_EXPAND_SZ, u"%SystemRoot%\\system32\\svchost.exe -k netsvcs");
+    }
+    string(*wlan, u"DependOnService", reg::REG_MULTI_SZ, u"RpcSs\0");
+    number(driver, u"Type", 0x20);
+    number(driver, u"ErrorControl", 1);
+    string(driver, u"ObjectName", reg::REG_SZ, u"LocalSystem");
+    string(driver, u"DependOnService", reg::REG_MULTI_SZ, u"WlanSvc\0");
+    string(driver, u"RequiredPrivileges", reg::REG_MULTI_SZ, u"SeChangeNotifyPrivilege\0SeImpersonatePrivilege\0");
+    string(ensure(driver, u"Parameters", true), u"ServiceDll", reg::REG_EXPAND_SZ, u"%SystemRoot%\\System32\\pntwifi.dll");
+    auto& ux = ensure(*control, u"NetworkUxManager", true);
+    number(ensure(ux, u"Windows.Networking.UX.Internal.WlanMediaManager", true), u"Active", 1);
+    if (first) PN_INFO("[wifi] transient WLAN profile active");
+}
+
 void registry_init(const std::string& root) {
     std::lock_guard lk(registry_mutex());
     const u64 begin = system_time_100ns();
@@ -1956,6 +2015,7 @@ void registry_init(const std::string& root) {
         std::thread(keep_index).detach();
     }
     sh.lock.unlock();
+    phone_wifi_profile(first);
     if (first) camera_registry();  // what is as it has to be stays as it is
     if (first) count_triggers(u"SensorService");
     if (first) colors_tell();

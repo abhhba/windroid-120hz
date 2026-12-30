@@ -199,6 +199,13 @@ void power_init() {
     set(kBatteryCount, battery().present);
 }
 
+i32 power_charge(bool& charging) {
+    Power& p = power();
+    ke::Guard g;
+    charging = p.charging;
+    return p.percent;
+}
+
 void power_battery(i32 percent, bool plugged, bool charging) {
     u64 source = 0;
     {

@@ -54,7 +54,16 @@ class Session private constructor(private val context: Context) : Link.Listener 
     @Volatile private var visible = false
     val camera = Camera(context)
     val wifi = Wifi(context)
+    internal val hub = PhoneHub(context, main) { link?.sample(it) }
     private var process: Process? = null
+    internal var panel = PhoneLayout.Panel.STOCK
+        private set
+    internal var refreshHz = 60
+        private set
+    internal var lastDisplayHz = 0
+    internal var startingDesktop = false
+        private set
+    internal var pinRequested = false
     /** Ends the processes of the last Windows. The next one waits for it, or its own would be ended as well. */
     private var ending: Thread? = null
     /** When Windows restarted by itself. */
@@ -91,10 +100,11 @@ class Session private constructor(private val context: Context) : Link.Listener 
 
     /** Whether there is a view that shows the screen. Windows starts with the first one. */
     fun seen(yes: Boolean) {
-        if (yes) link?.size(WIDTH, HEIGHT) else link?.size(0, 0)
+        if (yes) link?.size(panel.w, panel.h) else link?.size(0, 0)
         camera.seen(yes)
         wifi.seen(yes)
         visible = yes
+        if (!yes) hub.foreground(false)
         device?.seen(yes)
         if (!yes) return
         val stay = stayOff
@@ -136,6 +146,11 @@ class Session private constructor(private val context: Context) : Link.Listener 
         if (!on) return what()
         next = what
         turnOff()
+    }
+
+    /** Wait for the current session to close before changing its panel or graphics driver. */
+    internal fun restart() {
+        if (state == State.Running && !settingUp && !goesOn) whenOff(::start)
     }
 
     private fun choose(wrong: String?) {
@@ -300,11 +315,13 @@ class Session private constructor(private val context: Context) : Link.Listener 
                 windows.unpack({ p -> main.post { if (round == mine) process = p else p.destroy() } }) { work, done ->
                     later { become(State.Unpacking(work, done)) }
                 }
+                val prepared = windows.preparePanel()
                 later {
                     // The time this took does not count between restarts, or a Windows that never comes up would be
                     // started for ever when the drive is put back each time.
                     val took = SystemClock.elapsedRealtime() - began
                     restarts.indices.forEach { restarts[it] += took }
+                    panel = prepared
                     startKernel()
                 }
             } catch (e: Exception) {
@@ -317,19 +334,25 @@ class Session private constructor(private val context: Context) : Link.Listener 
 
     private fun startKernel() {
         val mine = round
+        startingDesktop = windows.onePlusPanel
+        // Retain access to the menu even if the Start app cannot be drawn.
+        if (startingDesktop) main.postDelayed({ if (mine == round && state == State.Running) showMenu() }, 18000)
+        refreshHz = if (settingUp) 60 else windows.refreshHz
+        lastDisplayHz = 0
         become(State.Starting)
         val socket = "w10m.${android.os.Process.myPid()}.${System.nanoTime()}"
         val p = try {
-            windows.startKernel(socket, WIDTH, HEIGHT)
+            windows.startKernel(socket, panel.w, panel.h, refreshHz)
         } catch (e: java.io.IOException) {
             return fail("$e")
         }
         process = p
         val sound = Sound(context) { h -> visible.also { if (it) onSoundHint(h) } }.also { this.sound = it }
-        link = Link(socket, WIDTH, HEIGHT, this, sound).also { l ->
-            device = Device(context, main, l::tell).apply { seen(visible); start() }
+        link = Link(socket, panel.w, panel.h, this, sound).also { l ->
+            device = Device(context, main, l::tell) { if (link === l) hub.network = it }.apply { seen(visible); start() }
             camera.begin(l::tell)
             wifi.begin(l::tell)
+            if (windows.mobileSensors && !settingUp) hub.systemSensors.begin(l::tell)
         }
         windows.checkRemoteImageUpdateInBackground()
         watchSetup(mine)
@@ -388,6 +411,7 @@ class Session private constructor(private val context: Context) : Link.Listener 
         if (state != State.Running || link == null) return stop()
         val mine = round
         become(State.Closing)
+        hub.end()
         awake.acquire(CLOSING + 10_000)
         link.turnOff()
         main.postDelayed({
@@ -417,6 +441,7 @@ class Session private constructor(private val context: Context) : Link.Listener 
         device = null
         camera.end()
         wifi.end()
+        hub.end()
         link?.close()
         link = null
         sound?.stop()
@@ -443,6 +468,27 @@ class Session private constructor(private val context: Context) : Link.Listener 
 
     override fun onWifi(line: String) = wifi.take(line)
 
+    private fun showMenu() {
+        if (!startingDesktop) return
+        startingDesktop = false
+        onState(state)
+    }
+
+    override fun onPhone(from: Link, request: String) {
+        main.post {
+            if (from === link && request.startsWith("sensors ") && (state == State.Starting || state == State.Running)) {
+                hub.systemSensors.demand(request.substringAfter(' '))
+                return@post
+            }
+            if (from !== link || state != State.Running) return@post
+            if (request == "ready") {
+                // Start opens its rendering device slightly before the shell replaces
+                // the boot frame. Keep the overlay off the tail of the native logo.
+                main.postDelayed({ if (from === link && state == State.Running) showMenu() }, 1800)
+            } else hub.take(request)
+        }
+    }
+
     override fun onColors(light: Boolean, accent: Int) {
         main.post {
             val now = Colors(light, accent)
@@ -452,7 +498,10 @@ class Session private constructor(private val context: Context) : Link.Listener 
         }
     }
 
-    override fun onGone() = camera.gone()
+    override fun onGone(from: Link) {
+        camera.gone()
+        main.post { if (from === link) hub.disconnected() }
+    }
 
     override fun onEnded(restart: Boolean) {
         val mine = round
@@ -460,6 +509,14 @@ class Session private constructor(private val context: Context) : Link.Listener 
             if (round != mine) return@post
             // Whatever the reason: who turns it off does not want it again.
             if (!restart || state == State.Closing) return@post stop(true)
+            // UIX can reject a new panel before the desktop comes up. Retry once at the
+            // original resolution instead of repeating the same failing boot.
+            if (panel != PhoneLayout.Panel.STOCK && panel == windows.phoneMode.panel &&
+                Windows.tail(windows.kernelLog, 8192).contains("0xe0554958", ignoreCase = true)) {
+                windows.phoneMode = PhoneLayout.Mode.FIT
+                Log.w(TAG, "Window manager ended on the native panel, retrying in fit mode")
+                Toast.makeText(context, R.string.phone_fallback, Toast.LENGTH_LONG).show()
+            }
             // As a phone does when a process ends that Windows cannot do without. The service stays: while the app is
             // not in front, it could not be started again.
             val now = SystemClock.elapsedRealtime()
@@ -481,10 +538,6 @@ class Session private constructor(private val context: Context) : Link.Listener 
 
     companion object {
         const val TAG = "W10M"
-
-        /** The phone's screen, whatever the device's is: the system has its pictures and layouts for this one only. */
-        const val WIDTH = 1440
-        const val HEIGHT = 2560
 
         /** As long as Windows may take to end, in milliseconds; 21 s were measured. */
         private const val CLOSING = 40_000L

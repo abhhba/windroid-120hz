@@ -68,8 +68,9 @@ class Panel(activity: Activity, private val look: Look, private val session: Ses
         }
         addView(body)
         setOnApplyWindowInsetsListener { _, insets ->
-            val bottom = insets.getInsets(WindowInsets.Type.systemBars()).bottom
-            body.setPadding(body.paddingLeft, body.paddingTop, body.paddingRight, look.epx(24) + bottom)
+            val area = insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val side = look.epx(24)
+            body.setPadding(side + area.left, maxOf(look.epx(88), area.top + look.epx(48)), side + area.right, side + area.bottom)
             insets
         }
     }

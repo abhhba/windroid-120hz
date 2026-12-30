@@ -7,6 +7,7 @@
 //                                               Security: 0 none, 1 a password, 2 accounts; the name in hexadecimal digits
 //   Z <place>                                   the time zone, as Europe/Berlin; again when the clock was set
 #pragma once
+#include <array>
 #include <string>
 
 #include "win32k/session.hpp"
@@ -20,6 +21,10 @@ struct Phone {
     std::atomic<u32> neighbours{0};  // how often a process saw the gateway's hardware address for the first time (nt/nsi.cpp)
     std::atomic<u32> zone_told{0};  // the news of the zone that a process has told Windows' programs
     char network_line[128] = {}, place[64] = {};
+    std::atomic<bool> start_drawn{false};
+    // A foreground snapshot for Device+. No coordinates or Wi-Fi identifiers.
+    std::array<i32, 32> sample{};
+    u64 sampled_at = 0;
 };
 inline Phone& phone() { return win32k::shared_state<Phone>(win32k::SLOT_PHONE); }
 

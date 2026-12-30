@@ -47,6 +47,7 @@ static void usage() {
                  "  POCKETNT_ROOT         the root, when --root is not given\n"
                  "  POCKETNT_SCREEN       where the display is written, as a 32bpp BMP\n"
                  "  POCKETNT_SCREEN_SIZE  WIDTHxHEIGHT of the display (default 1280x800)\n"
+                 "  POCKETNT_REFRESH_HZ   display clock in Hz (60, 90 or 120, default 60)\n"
                  "  POCKETNT_INPUT        a FIFO or growing file of input lines (see win32k/input.cpp)\n"
                  "  POCKETNT_SESSION      set for programs that join a running session\n"
                  "  POCKETNT_GPU          0: no GPU adapter, Direct3D is drawn by WARP\n"
@@ -124,6 +125,10 @@ int main(int argc, char** argv) {
             g_config.screen_w = w;
             g_config.screen_h = h;
         }
+    }
+    if (const char* hz = std::getenv("POCKETNT_REFRESH_HZ")) {
+        if (!std::strcmp(hz, "90")) g_config.refresh_hz = 90;
+        if (!std::strcmp(hz, "120")) g_config.refresh_hz = 120;
     }
     if (root.empty()) {
         const char* env = std::getenv("POCKETNT_ROOT");
