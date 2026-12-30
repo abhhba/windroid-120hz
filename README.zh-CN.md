@@ -24,13 +24,21 @@
 
 使用 Python 3.9 及以上版本运行 `python scripts/phone_benchmarks.py`，无需连接手机即可从[逐帧记录](phone/benchmarks/intervals-ms.json)复算数据。详见[采样方法与限制](docs/phone-plk110.zh-CN.md)。
 
+## 下载与语言
+
+[下载已签名的 ARM64 APK 和校验文件](https://github.com/abhhba/windroid-120hz/releases/latest)。更新或切换语言前请先正常关闭 Windows。只有签名相同的版本才能覆盖安装。
+
+WinDroid 和设备+ 面板支持简体中文、英语、日语、韩语、法语和德语。Android 13 及以上可在系统的应用语言设置里选 WinDroid，Android 12 跟随系统。切换后重新打开设备+，应用列表中的名称仍由 Windows 决定。
+
+Windows 系统界面、内置应用和输入法取决于镜像。本次检查的镜像（索引 ID 以 `ed7c0edb` 开头）会按内核规则回退到英文。零散的语音资源不能提供完整的显示语言。APK 不含 Windows 镜像，也不提供 Windows 语言包安装功能。
+
 ## 从构建到开启高刷
 
 1. 按照[构建说明](docs/build-120hz.zh-CN.md)在 Linux、macOS 或 Windows 上构建。常规构建使用仓库内的开源 Device+ 和无线驱动，无需 Windows 系统文件。仓库不包含 Windows 镜像或私人签名密钥。
 2. 在自己的 ARM64 手机上安装生成的 APK。运行 Windows 需要另行准备兼容镜像。应用使用上游的 `v0.7.6` 镜像通道。首次设置由使用者本人完成。
 3. 点击齿轮，进入**系统 → 刷新率**。选择档位、保存工作并重启 Windows。温度和节电策略可能限制实际刷新率，应用不会更改全局刷新率上限。
 
-**保管好签名密钥。** 覆盖更新需要相同签名。卸载或清除应用数据会删除私有 Windows 系统盘。上游原版使用独立的包名和系统盘。本仓库提供源码，不提供可以覆盖任意旧安装的 APK。
+**保管好签名密钥。** 覆盖更新需要相同签名。卸载或清除应用数据会删除私有 Windows 系统盘。上游原版使用独立的包名和系统盘。
 
 ## 手机功能
 

@@ -1,6 +1,6 @@
 {
-  "name": "W10M.Device", "exe": "devicehub", "version": "1.0.11",
-  "title": ["Device+", "设备+"], "about": ["Network, motion and location", "网络、运动与定位"],
+  "name": "W10M.Device", "exe": "devicehub", "version": "1.0.12",
+  "title": ["Device+", "设备+", "デバイス+", "기기+", "Appareil+", "Gerät+"], "about": ["Network, motion and location", "网络、运动与定位", "ネットワーク、動き、位置情報", "네트워크, 동작 및 위치", "Réseau, mouvement et position", "Netzwerk, Bewegung und Standort"],
   "product": "0c8bec18-73be-4d39-ab64-b0ffb01c521c",
   "capabilities": ["internetClient"],
   "dlls": ["WinHTTP.dll", "MinUser.dll", "gdi32.dll"],

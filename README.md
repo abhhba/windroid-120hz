@@ -24,13 +24,21 @@ These are actual presentation intervals from Android SurfaceFlinger during swipe
 
 Recompute the [published data](phone/benchmarks/intervals-ms.json) with `python scripts/phone_benchmarks.py` using Python 3.9+ and no phone. See the [measurements and limitations](docs/phone-plk110.md) for the method.
 
+## Languages and download
+
+[Download the signed ARM64 APK and checksum](https://github.com/abhhba/windroid-120hz/releases/latest). Shut Windows down before changing languages or updating. Install over an existing copy only if the signing identity matches.
+
+WinDroid and the Device+ panel support English, Simplified Chinese, Japanese, Korean, French and German. On Android 13 or later choose the language in Android’s per-app language settings. Android 12 follows the system. Reopen Device+ after switching. Its launcher name follows Windows.
+
+The Windows shell, built-in apps and keyboards depend on the image. In the tested pack (index ID starting with `ed7c0edb`), the kernel falls back to English. Speech resources do not provide a full display language. This APK includes neither Windows nor a Windows language pack installer.
+
 ## Build and use
 
 1. Follow the [build guide](docs/build-120hz.md) for Linux, macOS or Windows. A regular source build needs no Windows files. It packages the open-source Device+ app and WLAN driver from the checked-in overlay. Windows system files and private signing keys are excluded.
 2. Use the resulting APK on your own ARM64 phone. Running Windows requires a separate compatible image. The app uses the upstream `v0.7.6` image channel. Complete Windows setup yourself.
 3. Open the gear → **System → Refresh rate**. Choose a rate, save your work and restart Windows. Android may lower its rate because of thermal or power limits. The app does not change the global refresh cap.
 
-**Keep your signing key.** An existing installation requires the same identity to update. Uninstalling or clearing storage removes its private Windows drive. The original WinDroid app has a separate package and drive. This repository publishes source. No universal upgrade APK is supplied.
+**Keep your signing key.** An existing installation requires the same identity to update. Uninstalling or clearing storage removes its private Windows drive. The original WinDroid app has a separate package and drive.
 
 ## Phone features
 

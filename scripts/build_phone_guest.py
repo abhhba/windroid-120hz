@@ -26,6 +26,7 @@ def compile_guest(work):
     build.LLVM = str(tools) + os.sep
     build.SYSTEM32 = str(Path(os.environ.get("ROOT", OUT / "ref")) / "Windows/System32")
     build.OUT = str(work)
+    build.LANGUAGES = ("en-US", "zh-CN", "ja-JP", "ko-KR", "fr-FR", "de-DE")
     build.HERE = str(Path(build.W) / "phone")
     os.environ["TMP"] = os.environ["TEMP"] = str(work)
     # LLD selects its COFF frontend by the executable's name.

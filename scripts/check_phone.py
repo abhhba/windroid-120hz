@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import re
+import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +28,29 @@ def require(condition, message):
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def check_locales():
+    res = ROOT / "app/src/main/res"
+    locales = [el.attrib["{http://schemas.android.com/apk/res/android}name"]
+               for el in ET.parse(res / "xml/locales_config.xml").getroot()]
+    require(locales == ["en", "zh-CN", "ja", "ko", "fr", "de"], "Unexpected app locales")
+
+    def messages(folder):
+        result = {}
+        for el in ET.parse(res / folder / "strings.xml").getroot():
+            if el.get("translatable") == "false":
+                continue
+            key = el.attrib["name"]
+            require(key not in result and el.text and el.text.strip(), f"{folder}: empty or duplicate {key}")
+            result[key] = sorted(re.findall(r"%[0-9]+\$[sd]", el.text))
+        return result
+
+    baseline = messages("values")
+    for locale in locales[1:]:
+        folder = "values-" + locale.replace("-", "-r")
+        require(messages(folder) == baseline, f"{folder}: missing messages or mismatched placeholders")
+    print(f"Verified {len(baseline)} messages in {len(locales)} languages.")
 
 
 def check_files():
@@ -84,6 +109,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", nargs="*", type=Path, help="Signed phone APKs to verify with Android SDK 36")
     args = parser.parse_args()
+    check_locales()
     checked = check_files()
     for package in args.apk:
         check_apk(package, checked)

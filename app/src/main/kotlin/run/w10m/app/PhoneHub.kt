@@ -286,7 +286,16 @@ internal class PhoneHub(private val context: Context, private val main: Handler,
         if (!leased || !visible) return
         val now = SystemClock.elapsedRealtimeNanos()
         values[0] = 1
-        values[1] = network
+        // Bits 24..26 are the Device+ UI language. Bits 16..23 carry battery status.
+        val language = when (context.resources.configuration.locales[0].language) {
+            "zh" -> 1
+            "ja" -> 2
+            "ko" -> 3
+            "fr" -> 4
+            "de" -> 5
+            else -> 0
+        }
+        values[1] = network or (language shl 24)
         values[2] = displayHz
         // A negative availability mask means the privacy switch is off. This
         // differs from having no hardware, or a reader waiting for its first sample.

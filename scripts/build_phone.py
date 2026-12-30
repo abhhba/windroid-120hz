@@ -81,8 +81,8 @@ def build(d, probe=False):
     run(aapt, "compile", "--dir", res, "-o", d / "compiled.zip")
     unsigned = d / "unsigned.apk"
     run(aapt, "link", "-I", ANDROID, "--manifest", manifest, "--rename-manifest-package", package,
-        "--min-sdk-version", 31, "--target-sdk-version", 36, "--version-code", 20,
-        "--version-name", "0.7.8-phone.7", "--java", d, "-o", unsigned, d / "compiled.zip")
+        "--min-sdk-version", 31, "--target-sdk-version", 36, "--version-code", 21,
+        "--version-name", "0.7.8-phone.8", "--java", d, "-o", unsigned, d / "compiled.zip")
     classes = d / "classes"
     classes.mkdir()
     run("javac", "--release", 11, "-d", classes, d / "run/w10m/app/R.java")
@@ -90,7 +90,7 @@ def build(d, probe=False):
     cfg.write_text("""package run.w10m.app
 internal object BuildConfig {
     const val DEBUG = false
-    const val VERSION_NAME = "0.7.8-phone.7"
+    const val VERSION_NAME = "0.7.8-phone.8"
     const val IMAGE_REPO = "WindySha/WinDroid"
     const val UPDATE_REPO = IMAGE_REPO
     const val IMAGE_TAG = "v0.7.6"

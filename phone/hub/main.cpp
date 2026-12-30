@@ -43,9 +43,18 @@ static Text decimal(i64 x, int scale = 100) {
 
 // The rotation vector uses magnetic north. The dial points north while the number
 // describes the bearing of the top of the phone, increasing clockwise.
+// Android sends its selected app language in bits 24..26 of the status word.
+// The WinRT sensor probe also formats readings on a worker thread.
+static unsigned language;
+static const char16_t* ui(const char16_t* en, const char16_t* zh, const char16_t* ja,
+                          const char16_t* ko, const char16_t* fr, const char16_t* de) {
+    const char16_t* values[] = {en, zh, ja, ko, fr, de};
+    return values[__atomic_load_n(&language, __ATOMIC_RELAXED)];
+}
+
 static Text bearing(i32 angle) {
-    const char16_t* cardinal[] = {tr(u"N",u"北"), tr(u"NE",u"东北"), tr(u"E",u"东"), tr(u"SE",u"东南"),
-                                  tr(u"S",u"南"), tr(u"SW",u"西南"), tr(u"W",u"西"), tr(u"NW",u"西北")};
+    const char16_t* cardinal[] = {ui(u"N", u"北", u"北", u"북", u"N", u"N"), ui(u"NE", u"东北", u"北東", u"북동", u"NE", u"NO"), ui(u"E", u"东", u"東", u"동", u"E", u"O"), ui(u"SE", u"东南", u"南東", u"남동", u"SE", u"SO"),
+                                  ui(u"S", u"南", u"南", u"남", u"S", u"S"), ui(u"SW", u"西南", u"南西", u"남서", u"SO", u"SW"), ui(u"W", u"西", u"西", u"서", u"O", u"W"), ui(u"NW", u"西北", u"北西", u"북서", u"NO", u"NW")};
     const int degrees = ((angle + 50) / 100) % 360;
     return Text::of(degrees) + u"°  " + cardinal[((angle + 2250) / 4500) % 8];
 }
@@ -89,33 +98,33 @@ struct DeviceHub : App {
                 num(ask(r,&IAccelerometerReading::get_AccelerationZ)) + u" g");
         };
         constexpr auto a = u"Windows.Devices.Sensors.Accelerometer";
-        accel(tr(u"Accel", u"加速度"), ask(statics<IAccelerometerStatics>(a), &IAccelerometerStatics::GetDefault));
+        accel(ui(u"Accel", u"加速度", u"加速度", u"가속도", u"Accél.", u"Beschl."), ask(statics<IAccelerometerStatics>(a), &IAccelerometerStatics::GetDefault));
         if (auto s = ask(statics<IGyrometerStatics>(u"Windows.Devices.Sensors.Gyrometer"), &IGyrometerStatics::GetDefault)) {
             auto r = ask(s, &IGyrometer::GetCurrentReading);
-            if (r) add(tr(u"Gyro", u"陀螺仪"), num(ask(r,&IGyrometerReading::get_AngularVelocityX)) + u"   " +
+            if (r) add(ui(u"Gyro", u"陀螺仪", u"ジャイロ", u"자이로", u"Gyro", u"Gyro"), num(ask(r,&IGyrometerReading::get_AngularVelocityX)) + u"   " +
                 num(ask(r,&IGyrometerReading::get_AngularVelocityY)) + u"   " +
                 num(ask(r,&IGyrometerReading::get_AngularVelocityZ)) + u" °/s");
         }
         if (auto s = ask(statics<IMagnetometerStatics>(u"Windows.Devices.Sensors.Magnetometer"), &IMagnetometerStatics::GetDefault)) {
             auto r = ask(s, &IMagnetometer::GetCurrentReading);
-            if (r) add(tr(u"Field", u"磁场"), num(ask(r,&IMagnetometerReading::get_MagneticFieldX)) + u"   " +
+            if (r) add(ui(u"Field", u"磁场", u"磁場", u"자기장", u"Champ", u"Magnetfeld"), num(ask(r,&IMagnetometerReading::get_MagneticFieldX)) + u"   " +
                 num(ask(r,&IMagnetometerReading::get_MagneticFieldY)) + u"   " +
                 num(ask(r,&IMagnetometerReading::get_MagneticFieldZ)) + u" µT");
         }
         if (auto s = ask(statics<ILightSensorStatics>(u"Windows.Devices.Sensors.LightSensor"), &ILightSensorStatics::GetDefault)) {
             auto r = ask(s, &ILightSensor::GetCurrentReading);
-            if (r) add(tr(u"Light", u"光照"), num(ask(r,&ILightSensorReading::get_IlluminanceInLux)) + u" lx");
+            if (r) add(ui(u"Light", u"光照", u"照度", u"조도", u"Lumière", u"Licht"), num(ask(r,&ILightSensorReading::get_IlluminanceInLux)) + u" lx");
         }
         if (auto s = ask(statics<IOrientationSensorStatics>(u"Windows.Devices.Sensors.OrientationSensor"), &IOrientationSensorStatics::GetDefault)) {
             auto r = ask(s, &IOrientationSensor::GetCurrentReading);
             if (r) if (auto q = ask(r, &IOrientationSensorReading::get_Quaternion))
-                add(tr(u"Rotation WXYZ", u"旋转 WXYZ"), num(ask(q,&ISensorQuaternion::get_W)) + u"   " +
+                add(ui(u"Rotation WXYZ", u"旋转 WXYZ", u"回転 WXYZ", u"회전 WXYZ", u"Rotation WXYZ", u"Drehung WXYZ"), num(ask(q,&ISensorQuaternion::get_W)) + u"   " +
                     num(ask(q,&ISensorQuaternion::get_X)) + u"   " + num(ask(q,&ISensorQuaternion::get_Y)) + u"   " +
                     num(ask(q,&ISensorQuaternion::get_Z)));
         }
         if (auto s = ask(statics<IInclinometerStatics>(u"Windows.Devices.Sensors.Inclinometer"), &IInclinometerStatics::GetDefault)) {
             auto r = ask(s, &IInclinometer::GetCurrentReading);
-            if (r) add(tr(u"Pitch / roll / yaw", u"俯仰 / 横滚 / 偏航"), num(ask(r, &IInclinometerReading::get_PitchDegrees)) +
+            if (r) add(ui(u"Pitch / roll / yaw", u"俯仰 / 横滚 / 偏航", u"ピッチ / ロール / ヨー", u"피치 / 롤 / 요", u"Tangage / roulis / lacet", u"Nicken / Rollen / Gieren"), num(ask(r, &IInclinometerReading::get_PitchDegrees)) +
                 u"° / " + num(ask(r, &IInclinometerReading::get_RollDegrees)) + u"° / " +
                 num(ask(r, &IInclinometerReading::get_YawDegrees)) + u"°");
         }
@@ -124,29 +133,29 @@ struct DeviceHub : App {
             if (r) {
                 double heading = ask(r, &ICompassReading::get_HeadingMagneticNorth);
                 if (heading >= 0 && heading <= 360)
-                    add(tr(u"Magnetic north", u"磁方位角"), bearing((i32)(heading*100 + 0.5) % 36000));
+                    add(ui(u"Magnetic north", u"磁方位角", u"磁北", u"자북", u"Nord magnétique", u"Magnetisch Nord"), bearing((i32)(heading*100 + 0.5) % 36000));
             }
         }
         if (auto s = ask(statics<IBarometerStatics>(u"Windows.Devices.Sensors.Barometer"), &IBarometerStatics::GetDefault)) {
             auto r = ask(s, &IBarometer::GetCurrentReading);
-            if (r) add(tr(u"Pressure", u"气压"), num(ask(r, &IBarometerReading::get_StationPressureInHectopascals)) + u" hPa");
+            if (r) add(ui(u"Pressure", u"气压", u"気圧", u"기압", u"Pression", u"Druck"), num(ask(r, &IBarometerReading::get_StationPressureInHectopascals)) + u" hPa");
         }
         auto types = statics<IAccelerometerStatics2>(a);
-        accel(tr(u"Linear", u"线性"), ask(types, &IAccelerometerStatics2::GetDefaultWithAccelerometerReadingType, AccelerometerReadingType::Linear));
-        accel(tr(u"Gravity", u"重力"), ask(types, &IAccelerometerStatics2::GetDefaultWithAccelerometerReadingType, AccelerometerReadingType::Gravity));
+        accel(ui(u"Linear", u"线性", u"線形加速度", u"선형 가속도", u"Linéaire", u"Linear"), ask(types, &IAccelerometerStatics2::GetDefaultWithAccelerometerReadingType, AccelerometerReadingType::Linear));
+        accel(ui(u"Gravity", u"重力", u"重力", u"중력", u"Gravité", u"Schwerkraft"), ask(types, &IAccelerometerStatics2::GetDefaultWithAccelerometerReadingType, AccelerometerReadingType::Gravity));
         const Text id = u"\\\\?\\ROOT#PNTMOTION#0006#{5220dae9-3179-4430-9f90-06266d2a34de}\\0";
         if (auto s = ask(statics<IProximitySensorStatics>(u"Windows.Devices.Sensors.ProximitySensor"), &IProximitySensorStatics::FromId, id.h)) {
             auto r = ask(s, &IProximitySensor::GetCurrentReading);
-            if (r) add(tr(u"Proximity", u"接近"), ask(r, &IProximitySensorReading::get_IsDetected) ? tr(u"Near",u"近") : tr(u"Far",u"远"));
+            if (r) add(ui(u"Proximity", u"接近", u"近接", u"근접", u"Proximité", u"Nähe"), ask(r, &IProximitySensorReading::get_IsDetected) ? ui(u"Near", u"近", u"近い", u"가까움", u"Proche", u"Nah") : ui(u"Far", u"远", u"遠い", u"멀리", u"Loin", u"Fern"));
         }
         if (auto s = ask(statics<ISimpleOrientationSensorStatics>(u"Windows.Devices.Sensors.SimpleOrientationSensor"), &ISimpleOrientationSensorStatics::GetDefault)) {
             SimpleOrientation o{};
-            const char16_t* names[] = {tr(u"Upright", u"竖直"), tr(u"Left 90°", u"左转 90°"),
-                tr(u"Upside down", u"倒置"), tr(u"Right 90°", u"右转 90°"), tr(u"Face up", u"平放朝上"), tr(u"Face down", u"平放朝下")};
-            if (s->GetCurrentOrientation(&o) >= 0 && (u32)o < 6) add(tr(u"Orientation", u"屏幕方向"), names[(u32)o]);
+            const char16_t* names[] = {ui(u"Upright", u"竖直", u"縦", u"세로", u"Vertical", u"Aufrecht"), ui(u"Left 90°", u"左转 90°", u"左 90°", u"왼쪽 90°", u"Gauche 90°", u"Links 90°"),
+                ui(u"Upside down", u"倒置", u"逆さ", u"거꾸로", u"Inversé", u"Kopfstehend"), ui(u"Right 90°", u"右转 90°", u"右 90°", u"오른쪽 90°", u"Droite 90°", u"Rechts 90°"), ui(u"Face up", u"平放朝上", u"上向き", u"위로", u"Face en haut", u"Nach oben"), ui(u"Face down", u"平放朝下", u"下向き", u"아래로", u"Face en bas", u"Nach unten")};
+            if (s->GetCurrentOrientation(&o) >= 0 && (u32)o < 6) add(ui(u"Orientation", u"屏幕方向", u"向き", u"방향", u"Orientation", u"Ausrichtung"), names[(u32)o]);
         }
-        page.winrtResult = count ? u"Windows · " + Text::of(count) + tr(u" readings", u" 项读数") + text :
-            Text(tr(u"No Windows readings. Check sensor access in WinDroid settings.", u"无 Windows 读数。请检查 WinDroid 设置中的传感器访问开关。"));
+        page.winrtResult = count ? u"Windows · " + Text::of(count) + ui(u" readings", u" 项读数", u" 件", u"개", u" mesures", u" Messwerte") + text :
+            Text(ui(u"No Windows readings. Check sensor access in WinDroid settings.", u"无 Windows 读数。请检查 WinDroid 设置中的传感器访问开关。", u"測定値なし。WinDroid でセンサー設定を確認してください。", u"측정값 없음. WinDroid 센서 설정을 확인하세요.", u"Aucune mesure. Vérifiez les capteurs dans WinDroid.", u"Keine Messwerte. Sensorzugriff in WinDroid prüfen."));
         return 0;
     }
 
@@ -156,8 +165,8 @@ struct DeviceHub : App {
         discard = false;
         expiry = 0;
         winrt = CreateThread(nullptr, 0, windows_sensors, this, 0, nullptr);
-        label(5, u"nativeResult", winrt ? tr(u"Reading Windows sensors…", u"正在读取 Windows 传感器…") :
-            tr(u"Sensor check unavailable", u"传感器检查不可用"));
+        label(5, u"nativeResult", winrt ? ui(u"Reading Windows sensors…", u"正在读取 Windows 传感器…", u"センサーを読み取り中…", u"센서 읽는 중…", u"Lecture des capteurs…", u"Sensoren werden gelesen…") :
+            ui(u"Sensor check unavailable", u"传感器检查不可用", u"確認できません", u"확인 불가", u"Test indisponible", u"Test nicht verfügbar"));
     }
 
     void live_data(bool yes) {
@@ -170,7 +179,7 @@ struct DeviceHub : App {
         } else {
             compass(false);
         }
-        write(p.find<ITextBlock>(u"readLabel"), live ? tr(u"Stop", u"停止读取") : tr(u"Live data", u"实时数据"));
+        write(p.find<ITextBlock>(u"readLabel"), live ? ui(u"Stop", u"停止读取", u"停止", u"중지", u"Arrêter", u"Stopp") : ui(u"Live data", u"实时数据", u"ライブデータ", u"실시간 데이터", u"En direct", u"Live-Daten"));
         poll(live ? 2 : 1);
     }
 
@@ -188,7 +197,7 @@ struct DeviceHub : App {
         label(5, u"nativeResult", Text());
         label(2, u"motion", Text());
         compass(false);
-        write(p.find<ITextBlock>(u"readLabel"), tr(u"Live data", u"实时数据"));
+        write(p.find<ITextBlock>(u"readLabel"), ui(u"Live data", u"实时数据", u"ライブデータ", u"실시간 데이터", u"En direct", u"Live-Daten"));
     }
 
     void compass(bool yes) {
@@ -198,11 +207,11 @@ struct DeviceHub : App {
         }
         if (yes) {
             const int azimuth = info[15] >= 0 && info[15] < 36000 ? info[15] : 0;
-            label(9, u"reference", info[5] & 512 ? tr(u"True north · estimate", u"真北方位角 · 估算") :
-                tr(u"Magnetic heading", u"磁方位角"));
+            label(9, u"reference", info[5] & 512 ? ui(u"True north · estimate", u"真北方位角 · 估算", u"真北 · 推定", u"진북 · 추정", u"Nord vrai estimé", u"Geogr. Nord geschätzt") :
+                ui(u"Magnetic heading", u"磁方位角", u"磁気方位", u"자기 방위", u"Cap magnétique", u"Magnetkurs"));
             set(p.find<IRotateTransform>(u"needle"), &IRotateTransform::put_Angle, -azimuth / 100.0);
             label(6, u"heading", bearing(azimuth));
-            label(7, u"tilt", tr(u"Tilt  ", u"倾角  ") + decimal(info[16]) + u"° / " + decimal(info[17]) + u"°");
+            label(7, u"tilt", ui(u"Tilt  ", u"倾角  ", u"傾き  ", u"기울기  ", u"Inclinaison  ", u"Neigung  ") + decimal(info[16]) + u"° / " + decimal(info[17]) + u"°");
         } else {
             label(6, u"heading", Text());
             label(7, u"tilt", Text());
@@ -217,7 +226,10 @@ struct DeviceHub : App {
         if (i == 4 || i == 5) show(block, !!value);
     }
 
+    unsigned displayedLanguage = ~0u;
+
     Page start() override {
+        displayedLanguage = ~0u;
         p = page(xaml_main);
         u32 dm[55] = {};
         dm[0x44 / 4] = sizeof dm;
@@ -236,8 +248,8 @@ struct DeviceHub : App {
             testedNetwork = info[3];
             networkExpiry = GetTickCount64() + 30000;
             test = CreateThread(nullptr, 0, check_internet, nullptr, 0, nullptr);
-            label(4, u"result", test ? tr(u"Contacting www.microsoft.com…", u"正在连接 www.microsoft.com…") :
-                                      tr(u"Cannot start the check", u"无法启动测试"));
+            label(4, u"result", test ? ui(u"Contacting www.microsoft.com…", u"正在连接 www.microsoft.com…", u"www.microsoft.com に接続中…", u"www.microsoft.com 연결 중…", u"Connexion à www.microsoft.com…", u"Verbindung mit www.microsoft.com…") :
+                                      ui(u"Cannot start the check", u"无法启动测试", u"テスト開始失敗", u"테스트 시작 실패", u"Test impossible", u"Teststart fehlgeschlagen"));
         });
         on(p.find<IButtonBase>(u"read"), &IButtonBase::add_Click, [this] { live_data(!live); });
         on(p.find<IButtonBase>(u"locate"), &IButtonBase::add_Click, [this] {
@@ -266,7 +278,7 @@ struct DeviceHub : App {
                 device = (HANDLE)-1;
             }
             for (auto& i : info) i = 0;
-            label(2, u"motion", tr(u"Stopped", u"已停止"));
+            label(2, u"motion", ui(u"Stopped", u"已停止", u"停止済み", u"중지됨", u"Arrêté", u"Gestoppt"));
             location();
         }
     }
@@ -284,7 +296,7 @@ struct DeviceHub : App {
             if (code != 259) {
                 CloseHandle(test);
                 test = nullptr;
-                if (networkExpiry) label(4, u"result", code >= 100000 ? tr(u"WinHTTP error ", u"WinHTTP 错误 ") + Text::of(code - 100000) :
+                if (networkExpiry) label(4, u"result", code >= 100000 ? ui(u"WinHTTP error ", u"WinHTTP 错误 ", u"WinHTTP エラー ", u"WinHTTP 오류 ", u"Erreur WinHTTP ", u"WinHTTP-Fehler ") + Text::of(code - 100000) :
                     u"www.microsoft.com  ·  HTTPS " + Text::of(code - 1000));
             }
         }
@@ -295,7 +307,7 @@ struct DeviceHub : App {
                 CloseHandle(winrt);
                 winrt = nullptr;
                 if (!discard) {
-                    label(5, u"nativeResult", status ? Text(tr(u"Unavailable", u"不可用")) : winrtResult);
+                    label(5, u"nativeResult", status ? Text(ui(u"Unavailable", u"不可用", u"利用不可", u"사용 불가", u"Indisponible", u"Nicht verfügbar")) : winrtResult);
                     expiry = now + 30000;
                 }
                 winrtResult = Text();
@@ -314,40 +326,55 @@ struct DeviceHub : App {
         if (device == (HANDLE)-1) {
             auto e = GetLastError();
             sensor_access(false);
-            label(1, u"net", tr(u"Storage unavailable · ", u"存储不可用 · ") + Text::of(e));
+            label(1, u"net", ui(u"Storage unavailable · ", u"存储不可用 · ", u"ストレージ利用不可 · ", u"저장소 사용 불가 · ", u"Stockage indisponible · ", u"Speicher nicht verfügbar · ") + Text::of(e));
             return;
         }
         if ((command && (!WriteFile(device, &command, sizeof command, &bytes, nullptr) || bytes != sizeof command)) ||
             !ReadFile(device, info, sizeof info, &bytes, nullptr) || bytes != sizeof info) {
             auto e = GetLastError();
             sensor_access(false);
-            label(1, u"net", tr(u"Phone unavailable · ", u"设备未连接 · ") + Text::of(e) + u" / " + Text::of(bytes));
+            label(1, u"net", ui(u"Phone unavailable · ", u"设备未连接 · ", u"端末に接続不可 · ", u"휴대전화 연결 불가 · ", u"Téléphone indisponible · ", u"Telefon nicht verfügbar · ") + Text::of(e) + u" / " + Text::of(bytes));
             return;
         }
         if (command == 4) return;
         if (info[0] != 1) {
             sensor_access(false);
-            label(1, u"net", tr(u"Waiting for the phone…", u"正在等待手机…"));
+            label(1, u"net", ui(u"Waiting for the phone…", u"正在等待手机…", u"端末を待機中…", u"휴대전화 대기 중…", u"En attente du téléphone…", u"Warten auf Telefon…"));
             label(2, u"motion", Text());
             location();
             compass(false);
             return;
         }
         const int f = info[1];
+        unsigned selected = (f >> 24) & 7;
+        if (selected >= 6) selected = 0;
+        if (selected != displayedLanguage) {
+            displayedLanguage = selected;
+            __atomic_store_n(&language, selected, __ATOMIC_RELAXED);
+            write(p.find<ITextBlock>(u"titleLabel"), ui(u"Device+", u"设备+", u"デバイス+", u"기기+", u"Appareil+", u"Gerät+"));
+            write(p.find<ITextBlock>(u"networkTitle"), ui(u"Network", u"网络", u"ネットワーク", u"네트워크", u"Réseau", u"Netzwerk"));
+            write(p.find<ITextBlock>(u"connectLabel"), ui(u"Wi-Fi", u"选择网络", u"Wi-Fi", u"Wi-Fi", u"Wi-Fi", u"WLAN"));
+            write(p.find<ITextBlock>(u"checkLabel"), ui(u"Test HTTPS", u"测试 HTTPS", u"HTTPS テスト", u"HTTPS 테스트", u"Test HTTPS", u"HTTPS-Test"));
+            write(p.find<ITextBlock>(u"locationTitle"), ui(u"Location", u"定位", u"位置情報", u"위치", u"Position", u"Standort"));
+            write(p.find<ITextBlock>(u"privacyLabel"), ui(u"One fix lets Live data estimate true north for 30 s. Coordinates stay on Android and are never saved or shown by Device+.", u"单次定位后，实时数据可估算真北方向，最长 30 秒。仅限前台，坐标不传入 Windows，也不保存或显示。", u"1 回の測位で最長 30 秒間、真北を推定します。座標は Android 内に留まり、保存・表示されません。", u"위치 확인 후 최대 30초간 진북을 추정합니다. 좌표는 Android에만 남고 저장하거나 표시하지 않습니다.", u"Une position permet d’estimer le nord vrai pendant 30 s. Les coordonnées restent sur Android, sans affichage ni enregistrement.", u"Eine Ortung erlaubt 30 Sekunden lang die Schätzung von geografisch Nord. Koordinaten bleiben auf Android und werden weder gespeichert noch angezeigt."));
+            write(p.find<ITextBlock>(u"sensorTitle"), ui(u"Sensors", u"传感器", u"センサー", u"센서", u"Capteurs", u"Sensoren"));
+            write(p.find<ITextBlock>(u"nativeLabel"), ui(u"Read Windows", u"读取 Windows", u"Windows を確認", u"Windows 확인", u"Test Windows", u"Windows-Test"));
+            write(p.find<ITextBlock>(u"readLabel"), live ? ui(u"Stop", u"停止读取", u"停止", u"중지", u"Arrêter", u"Stopp") : ui(u"Live data", u"实时数据", u"ライブデータ", u"실시간 데이터", u"En direct", u"Live-Daten"));
+        }
         const int percent = ((f >> 16) & 127) - 1;
-        const auto title = (f & (1 << 23)) ? tr(u"Charging ", u"充电中 ") : tr(u"Battery ", u"电量 ");
+        const auto title = (f & (1 << 23)) ? ui(u"Charging ", u"充电中 ", u"充電中 ", u"충전 중 ", u"Charge ", u"Lädt ") : ui(u"Battery ", u"电量 ", u"電池 ", u"배터리 ", u"Batterie ", u"Akku ");
         label(8, u"battery", percent >= 0 && percent <= 100 ? title + Text::of(percent) + u"%" : Text());
         label(0, u"rate", mode + u"  ·  Android " + Text::of(info[2]) + u" Hz");
-        const char16_t* links[] = {tr(u"Offline", u"未连接"), u"Wi-Fi", tr(u"Mobile data", u"移动数据"),
-            tr(u"Ethernet", u"以太网"), tr(u"Other", u"其他网络")};
+        const char16_t* links[] = {ui(u"Offline", u"未连接", u"オフライン", u"오프라인", u"Hors ligne", u"Offline"), u"Wi-Fi", ui(u"Mobile data", u"移动数据", u"モバイルデータ", u"모바일 데이터", u"Données mobiles", u"Mobile Daten"),
+            ui(u"Ethernet", u"以太网", u"イーサネット", u"이더넷", u"Ethernet", u"Ethernet"), ui(u"Other", u"其他网络", u"その他", u"기타", u"Autre", u"Andere")};
         Text net = links[(f & 7) > 4 ? 4 : f & 7];
         if (f & 8) net += u" · VPN";
-        if (f & 7) net += f & 64 ? tr(u" · Blocked", u" · 受限") : f & 128 ? tr(u" · Sign in", u" · 需登录") :
-            f & 16 ? tr(u" · Online", u" · 互联网可用") : tr(u" · Unverified", u" · 未验证");
-        if (f & 32) net += tr(u" · Metered", u" · 按流量计费");
-        if (f & 256) net += tr(u" · Private DNS", u" · 私人 DNS");
-        if (f & 7) net += (f & 512) && (f & 7) == 1 ? tr(u"\nWindows · Wi-Fi", u"\nWindows · 无线网卡") :
-            tr(u"\nWindows · Virtual Ethernet", u"\nWindows · 虚拟以太网");
+        if (f & 7) net += f & 64 ? ui(u" · Blocked", u" · 受限", u" · ブロック中", u" · 차단됨", u" · Bloqué", u" · Gesperrt") : f & 128 ? ui(u" · Sign in", u" · 需登录", u" · ログイン必須", u" · 로그인 필요", u" · Connexion requise", u" · Anmeldung nötig") :
+            f & 16 ? ui(u" · Online", u" · 互联网可用", u" · オンライン", u" · 온라인", u" · En ligne", u" · Online") : ui(u" · Unverified", u" · 未验证", u" · 未確認", u" · 미확인", u" · Non vérifié", u" · Ungeprüft");
+        if (f & 32) net += ui(u" · Metered", u" · 按流量计费", u" · 従量制", u" · 데이터 요금제", u" · Limité", u" · Getaktet");
+        if (f & 256) net += ui(u" · Private DNS", u" · 私人 DNS", u" · プライベート DNS", u" · 비공개 DNS", u" · DNS privé", u" · Privates DNS");
+        if (f & 7) net += (f & 512) && (f & 7) == 1 ? ui(u"\nWindows · Wi-Fi", u"\nWindows · 无线网卡", u"\nWindows · Wi-Fi", u"\nWindows · Wi-Fi", u"\nWindows · Wi-Fi", u"\nWindows · WLAN") :
+            ui(u"\nWindows · Virtual Ethernet", u"\nWindows · 虚拟以太网", u"\nWindows · 仮想イーサネット", u"\nWindows · 가상 이더넷", u"\nWindows · Ethernet virtuel", u"\nWindows · Virtuelles Ethernet");
         label(1, u"net", net);
         motion();
         location();
@@ -356,50 +383,49 @@ struct DeviceHub : App {
     void motion() {
         sensor_access(info[4] >= 0);
         if (!access) {
-            label(2, u"motion", tr(u"Sensor access is off. Enable it in WinDroid settings and restart Windows.",
-                u"传感器访问已关闭。可在 WinDroid 设置中开启，然后重启 Windows。"));
+            label(2, u"motion", ui(u"Sensor access is off. Enable it in WinDroid settings and restart Windows.", u"传感器访问已关闭。可在 WinDroid 设置中开启，然后重启 Windows。", u"WinDroid の設定でセンサーを有効にし、Windows を再起動してください。", u"WinDroid 설정에서 센서를 켜고 Windows를 다시 시작하세요.", u"Activez les capteurs dans WinDroid et redémarrez Windows.", u"Sensorzugriff in WinDroid aktivieren und Windows neu starten."));
             return;
         }
         int available = 0;
         for (int i = 0; i < 9; ++i) if (info[4] & (1 << i)) ++available;
         compass(live && (info[5] & 8));
-        Text text = tr(u"Phone · ",u"手机 · ") + Text::of(available) + tr(u" available",u" 类可用");
-        if (!live) text += tr(u" · Live data off", u" · 实时数据已关闭");
+        Text text = ui(u"Phone · ", u"手机 · ", u"端末 · ", u"휴대전화 · ", u"Téléphone · ", u"Telefon · ") + Text::of(available) + ui(u" available", u" 类可用", u" 種類利用可能", u"종 사용 가능", u" disponibles", u" verfügbar");
+        if (!live) text += ui(u" · Live data off", u" · 实时数据已关闭", u" · ライブ停止中", u" · 실시간 꺼짐", u" · Direct désactivé", u" · Live-Daten aus");
         else {
-            text += info[31] < 0 ? tr(u" · Waiting", u" · 等待数据") : tr(u" · ",u" · ") + Text::of(info[31]) + tr(u" ms ago", u" 毫秒前");
+            text += info[31] < 0 ? ui(u" · Waiting", u" · 等待数据", u" · 待機中", u" · 대기 중", u" · En attente", u" · Warten") : ui(u" · ", u" · ", u" · ", u" · ", u" · ", u" · ") + Text::of(info[31]) + ui(u" ms ago", u" 毫秒前", u" ミリ秒前", u" ms 전", u" ms écoulées", u" ms alt");
             auto vector = [&](int bit, int i, const char16_t* title, const char16_t* unit, int scale = 100) {
                 if (!(info[5] & (1 << bit))) return;
                 text += u"\n" + Text(title) + u"  " + decimal(info[i], scale) + u"   " + decimal(info[i+1], scale) +
                     u"   " + decimal(info[i+2], scale) + u" " + unit;
             };
-            vector(0, 6, tr(u"Accel", u"加速度"), u"m/s²");
-            vector(1, 9, tr(u"Gyro", u"陀螺仪"), u"rad/s", 1000);
-            vector(2, 12, tr(u"Field", u"磁场"), u"µT");
-            vector(7, 21, tr(u"Linear", u"线性"), u"m/s²");
-            vector(8, 24, tr(u"Gravity", u"重力"), u"m/s²");
-            if (info[5] & 16) text += tr(u"\nLight  ", u"\n光照  ") + Text::of(info[18]) + u" lx";
-            if (info[5] & 32) text += tr(u"\nPressure  ", u"\n气压  ") + decimal(info[19], 10) + u" hPa";
-            if (info[5] & 64) text += tr(u"\nProximity  ", u"\n接近  ") + decimal(info[20], 10) + u" cm";
+            vector(0, 6, ui(u"Accel", u"加速度", u"加速度", u"가속도", u"Accél.", u"Beschl."), u"m/s²");
+            vector(1, 9, ui(u"Gyro", u"陀螺仪", u"ジャイロ", u"자이로", u"Gyro", u"Gyro"), u"rad/s", 1000);
+            vector(2, 12, ui(u"Field", u"磁场", u"磁場", u"자기장", u"Champ", u"Magnetfeld"), u"µT");
+            vector(7, 21, ui(u"Linear", u"线性", u"線形加速度", u"선형 가속도", u"Linéaire", u"Linear"), u"m/s²");
+            vector(8, 24, ui(u"Gravity", u"重力", u"重力", u"중력", u"Gravité", u"Schwerkraft"), u"m/s²");
+            if (info[5] & 16) text += ui(u"\nLight  ", u"\n光照  ", u"\n照度  ", u"\n조도  ", u"\nLumière  ", u"\nLicht  ") + Text::of(info[18]) + u" lx";
+            if (info[5] & 32) text += ui(u"\nPressure  ", u"\n气压  ", u"\n気圧  ", u"\n기압  ", u"\nPression  ", u"\nDruck  ") + decimal(info[19], 10) + u" hPa";
+            if (info[5] & 64) text += ui(u"\nProximity  ", u"\n接近  ", u"\n近接  ", u"\n근접  ", u"\nProximité  ", u"\nNähe  ") + decimal(info[20], 10) + u" cm";
         }
         label(2, u"motion", text);
     }
 
     void location() {
         Text s;
-        label(10, u"locateLabel", info[27] == 1 ? tr(u"Cancel", u"取消") :
-            info[27] == 2 ? tr(u"Clear fix", u"清除定位") : tr(u"Locate once", u"单次定位"));
+        label(10, u"locateLabel", info[27] == 1 ? ui(u"Cancel", u"取消", u"キャンセル", u"취소", u"Annuler", u"Abbrechen") :
+            info[27] == 2 ? ui(u"Clear fix", u"清除定位", u"測位結果を消去", u"위치 지우기", u"Effacer", u"Löschen") : ui(u"Locate once", u"单次定位", u"1 回測位", u"한 번 찾기", u"Localiser", u"Einmal orten"));
         switch (info[27]) {
-            case 1: s = tr(u"Locating…", u"正在定位…"); break;
+            case 1: s = ui(u"Locating…", u"正在定位…", u"測位中…", u"위치 확인 중…", u"Localisation…", u"Ortung…"); break;
             case 2:
-                s = tr(u"Fix · ±", u"定位成功 · ±") + Text::of(info[28]) + u" m · " + Text::of(info[29]) + tr(u" s ago", u" 秒前");
+                s = ui(u"Fix · ±", u"定位成功 · ±", u"測位 · ±", u"위치 · ±", u"Position · ±", u"Position · ±") + Text::of(info[28]) + u" m · " + Text::of(info[29]) + ui(u" s ago", u" 秒前", u" 秒前", u"초 전", u" s écoulées", u" s alt");
                 if (info[30] >= 0) s += u" · " + decimal(info[30]) + u" m/s";
                 break;
-            case 3: s = tr(u"Location permission denied", u"未获得定位授权"); break;
-            case 4: s = tr(u"Android location is off", u"Android 定位已关闭"); break;
-            case 5: s = tr(u"No provider available", u"没有可用的定位服务"); break;
-            case 6: s = tr(u"No recent fix. Try again.", u"没有获取到新位置，请重试。"); break;
-            case 7: s = tr(u"Fix expired", u"定位已过期"); break;
-            default: s = tr(u"Off", u"未开启");
+            case 3: s = ui(u"Location permission denied", u"未获得定位授权", u"位置情報が拒否されました", u"위치 권한 거부됨", u"Localisation refusée", u"Ortung abgelehnt"); break;
+            case 4: s = ui(u"Android location is off", u"Android 定位已关闭", u"Android の位置情報がオフです", u"Android 위치 꺼짐", u"Localisation Android désactivée", u"Android-Ortung aus"); break;
+            case 5: s = ui(u"No provider available", u"没有可用的定位服务", u"測位サービスなし", u"위치 서비스 없음", u"Aucun service disponible", u"Kein Dienst verfügbar"); break;
+            case 6: s = ui(u"No recent fix. Try again.", u"没有获取到新位置，请重试。", u"測位できません。再試行してください。", u"위치 없음. 다시 시도하세요.", u"Aucune position récente. Réessayez.", u"Keine aktuelle Position. Erneut versuchen."); break;
+            case 7: s = ui(u"Fix expired", u"定位已过期", u"有効期限切れ", u"위치 만료", u"Position expirée", u"Position abgelaufen"); break;
+            default: s = ui(u"Off", u"未开启", u"オフ", u"꺼짐", u"Désactivé", u"Aus");
         }
         label(3, u"location", s);
     }
